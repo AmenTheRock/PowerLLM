@@ -1,0 +1,9583 @@
+// ==UserScript==
+// @name         PowerLLM — Ultimate AI Chat Exporter
+// @namespace    https://github.com/AmenTheRock
+// @version      2.6.2
+// @author       AmenTheRock
+// @license      AGPL-3.0
+// @homepageURL  https://github.com/AmenTheRock/PowerLLM
+// @supportURL   https://github.com/AmenTheRock/PowerLLM/issues
+// @updateURL    https://raw.githubusercontent.com/AmenTheRock/PowerLLM/main/PowerLLM.user.js
+// @downloadURL  https://raw.githubusercontent.com/AmenTheRock/PowerLLM/main/PowerLLM.user.js
+// @description  Ultimate AI chat exporter + optimizer. v2.1: Venice native engine (decrypts the local encrypted IndexedDB via tweetnacl secretbox — verified live), provider-output artifacts: Claude Artifacts + Project docs, ChatGPT Canvas, Gamma decks (gamma.app + *.gamma.site), NotebookLM Studio outputs, generic output-page capture. v2: native API engines for ChatGPT, Claude, Gemini, Grok, DeepSeek, Qwen, Z.ai, Kimi, Duck.ai + universal NetSniffer for notrack.ai, Meta AI, Manus, Genspark, LMArena, orbio.so, STORM. Branch Explorer (Claude tree + jump). QOL toggles: AutoPin, copy-code, Wide, Zen, Keep-alive, Auto-continue, Token HUD. Turbo DOM pruning on every platform with Shadow Store. Formats: MD, JSON, JSONL, ShareGPT, Alpaca, TXT, CSV, HTML, PDF, ZIP. Message ranges + picker, images, YAML+TOC, Watch Mode, Vault, hotkeys.
+// @match        https://aistudio.google.com/*
+// @match        https://chatgpt.com/*
+// @match        https://chat.openai.com/*
+// @match        https://claude.ai/*
+// @match        https://gemini.google.com/*
+// @match        https://grok.com/*
+// @match        https://chat.deepseek.com/*
+// @match        https://chat.qwen.ai/*
+// @match        https://chat.z.ai/*
+// @match        https://chatglm.cn/*
+// @match        https://www.kimi.com/*
+// @match        https://kimi.com/*
+// @match        https://poe.com/*
+// @match        https://chat.mistral.ai/*
+// @match        https://copilot.com/*
+// @match        https://www.copilot.com/*
+// @match        https://www.perplexity.ai/*
+// @match        https://perplexity.ai/*
+// @match        https://duck.ai/*
+// @match        https://duckduckgo.com/*
+// @match        https://venice.ai/*
+// @match        https://www.venice.ai/*
+// @match        https://notrack.ai/*
+// @match        https://www.notrack.ai/*
+// @match        https://meta.ai/*
+// @match        https://www.meta.ai/*
+// @match        https://manus.im/*
+// @match        https://manus.monster/*
+// @match        https://notebooklm.google.com/*
+// @match        https://lmarena.ai/*
+// @match        https://www.lmarena.ai/*
+// @match        https://arena.ai/*
+// @match        https://www.arena.ai/*
+// @match        https://orbio.so/*
+// @match        https://www.orbio.so/*
+// @match        https://genspark.ai/*
+// @match        https://www.genspark.ai/*
+// @match        https://storm.genature.stanford.edu/*
+// @match        https://storm.stanford.edu/*
+// @match        https://gamma.app/*
+// @match        https://www.gamma.app/*
+// @match        https://huggingface.co/*
+// @match        https://kagi.com/*
+// @match        https://character.ai/*
+// @match        https://www.character.ai/*
+// @match        https://studio.stepfun.ai/*
+// @match        https://chat.stepfun.com/*
+// @match        https://chat.sakana.ai/*
+// @match        https://www.sakana.ai/*
+// @match        https://notebook.google.com/*
+// @match        https://pi.ai/*
+// @match        https://www.pi.ai/*
+// @match        https://*.gamma.site/*
+// @icon         data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%232f86f6'/%3E%3Cstop offset='1' stop-color='%231249a8'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='15' fill='url(%23g)'/%3E%3Cpath d='M32 12v22m0 0l-9-9m9 9l9-9' stroke='%23ffffff' stroke-width='5' stroke-linecap='round' stroke-linejoin='round' fill='none'/%3E%3Cpath d='M16 44h32' stroke='%23a9c9ff' stroke-width='5' stroke-linecap='round'/%3E%3Cpath d='M23 52h18' stroke='%23a9c9ff' stroke-width='4' stroke-linecap='round'/%3E%3C/svg%3E
+// @grant        GM_setValue
+// @grant        GM_getValue
+// @grant        GM_addStyle
+// @grant        GM_xmlhttpRequest
+// @grant        GM_registerMenuCommand
+// @connect      lh3.googleusercontent.com
+// @connect      *.googleusercontent.com
+// @connect      storage.googleapis.com
+// @connect      aistudio.google.com
+// @connect      gemini.google.com
+// @connect      oaiusercontent.com
+// @connect      *.oaiusercontent.com
+// @connect      claude.ai
+// @connect      *.claude.ai
+// @connect      grok.com
+// @connect      venice.ai
+// @connect      poe.com
+// @connect      chat.mistral.ai
+// @connect      chat.deepseek.com
+// @connect      chat.qwen.ai
+// @connect      chat.z.ai
+// @connect      chatglm.cn
+// @connect      kimi.com
+// @connect      perplexity.ai
+// @connect      copilot.com
+// @connect      duck.ai
+// @connect      meta.ai
+// @connect      manus.im
+// @connect      notebooklm.google.com
+// @connect      lmarena.ai
+// @connect      orbio.so
+// @connect      genspark.ai
+// @connect      storm.genature.stanford.edu
+// @connect      notrack.ai
+// @connect      *.googleapis.com
+// @connect      *.googleusercontent.com
+// @connect      *.google.com
+// @noframes
+// @run-at       document-start
+// ==/UserScript==
+
+/*
+ * PowerLLM — Ultimate AI Chat Exporter
+ * Author: AmenTheRock
+ *
+ * A fusion of the best AI chat exporters, unified into one script:
+ *   - "Google AI Studio | Conversation/Chat Markdown-Export/Download (XHR/DOM)" by Piknockyou (AGPL-3.0)
+ *       -> AI Studio XHR interceptor + DOM scroll engine, message ranges, picker, image embedding (the core).
+ *   - "Google AI Studio - Ultimate Optimizer UI" by Kfayyy (MIT)
+ *       -> Turbo virtualization, htmlToMarkdown converter, system-prompt capture, collapse-all-code.
+ *   - AfterChat LLM Chat Exporter (plasma-green, AGPL-3.0) -> multi-platform scope, floating circular button.
+ *   - Ophel Atlas (urzeye, GPL-3.0) -> MD/JSON/TXT + ZIP with images, segmented export, local settings.
+ *   - Google AI Studio Lanforia AI (L A N F O R I A, MIT) -> hotkeys (Alt+M/Alt+C), token estimate, virtualization.
+ *   - Loominary One-Click AI Chat Backup (Elaine Leo, MIT) -> Watch Mode realtime branch recording + local archive.
+ *   - "AI 对话导出" image-embed exporter (zion kael, MIT) -> base64 images inside MD/HTML/JSON + ZIP, CSV.
+ *   - AI Chat Markdown Exporter (MUSTAFA HAKAN, GPL-3.0) -> draggable button, corner snapping, MD/TXT, timestamps.
+ *   - AI Chat Exporter by RevivalStack (Mic Mejia, MIT) -> YAML front matter, TOC, back-to-top, filename templates.
+ *   - Venice AI Exporter (D4vRAM369, MIT) -> PDF export via print window.
+ *
+ * Licensed AGPL-3.0 (required by the AGPL-licensed base scripts).
+ * Everything is processed locally in your browser; no data is ever sent anywhere.
+ */
+
+(function() {
+    'use strict';
+
+    //================================================================================
+    // ENVIRONMENT & PLATFORM DETECTION
+    //================================================================================
+
+    const HAS_DOM = (typeof document !== 'undefined' && !!document.body) ||
+                    (typeof document !== 'undefined');
+
+    const HOSTNAME = (typeof location !== 'undefined' && location.hostname) ? location.hostname : '';
+    // v2.5.2: PAGE_URL must be LIVE — ChatGPT/Claude/etc are SPAs; a const
+    // captured at load stays the homepage URL forever after sidebar navigation,
+    // so every conversationId() regex fails. Getter re-reads location.href.
+    // `const` at module scope would re-trigger TDZ rules; use an IIFE object.
+    const __plLiveURL = {
+        get url() {
+            return (typeof location !== 'undefined' && location.href) ? location.href : 'about:blank';
+        }
+    };
+    const PAGE_URL = new Proxy({}, {
+        get(_, prop) {
+            if (prop === 'match') return __plLiveURL.url.match.bind(__plLiveURL.url);
+            if (prop === Symbol.toPrimitive) return () => __plLiveURL.url;
+            const u = __plLiveURL.url;
+            return typeof u[prop] === 'function' ? u[prop].bind(u) : u[prop];
+        }
+    });
+
+    // Platform registry: id, label, match test, adapter key (see DOM engine)
+    const PLATFORM_TABLE = [
+        { id: 'aistudio',  label: 'Google AI Studio', test: (h) => h.includes('aistudio.google.com') },
+        { id: 'notebooklm', label: 'NotebookLM',       test: (h) => h.includes('notebooklm.google') || h.includes('notebook.google') },
+        { id: 'chatgpt',   label: 'ChatGPT',          test: (h) => /(^|\.)chatgpt\.com$|(^|\.)chat\.openai\.com$/.test(h) },
+        { id: 'claude',    label: 'Claude',           test: (h) => /(^|\.)claude\.ai$/.test(h) },
+        { id: 'gemini',    label: 'Gemini',           test: (h) => /(^|\.)gemini\.google\.com$/.test(h) },
+        { id: 'grok',      label: 'Grok',             test: (h) => /(^|\.)grok\.com$/.test(h) },
+        { id: 'deepseek',  label: 'DeepSeek',         test: (h) => /(^|\.)chat\.deepseek\.com$/.test(h) },
+        { id: 'qwen',      label: 'Qwen',             test: (h) => /(^|\.)chat\.qwen\.ai$/.test(h) },
+        { id: 'zai',       label: 'GLM / Z.ai',       test: (h) => /(^|\.)chat\.z\.ai$/.test(h) },
+        { id: 'chatglm',   label: 'ChatGLM',          test: (h) => /(^|\.)chatglm\.cn$/.test(h) },
+        { id: 'kimi',      label: 'Kimi',             test: (h) => /(^|\.)kimi\.com$|(^|\.)kimi\.ai$|(^|\.)kimi\.moonshot\.cn$/.test(h) },
+        { id: 'poe',       label: 'Poe',              test: (h) => /(^|\.)poe\.com$/.test(h) },
+        { id: 'mistral',   label: 'Mistral Le Chat',  test: (h) => /(^|\.)chat\.mistral\.ai$/.test(h) },
+        { id: 'copilot',   label: 'Microsoft Copilot', test: (h) => /(^|\.)copilot\.com$|(^|\.)copilot\.microsoft\.com$/.test(h) },
+        { id: 'pplx',      label: 'Perplexity',       test: (h) => /(^|\.)perplexity\.ai$/.test(h) },
+        { id: 'duck',      label: 'Duck.ai',          test: (h) => /(^|\.)duck\.ai$|(^|\.)duckduckgo\.com$/.test(h) },
+        { id: 'venice',    label: 'Venice AI',        test: (h) => /(^|\.)venice\.ai$/.test(h) },
+        { id: 'notrack',   label: 'NoTrack.ai',       test: (h) => /(^|\.)notrack\.ai$/.test(h) },
+        { id: 'metaai',    label: 'Meta AI',          test: (h) => /(^|\.)meta\.ai$/.test(h) },
+        { id: 'manus',     label: 'Manus',            test: (h) => /(^|\.)manus\.im$|(^|\.)manus\.monster$/.test(h) },
+        { id: 'lmarena',   label: 'LMArena',           test: (h) => /(^|\.)lmarena\.ai$|(^|\.)arena\.ai$/.test(h) },
+        { id: 'orbio',     label: 'orbio.so',         test: (h) => /(^|\.)orbio\.so$/.test(h) },
+        { id: 'genspark',  label: 'Genspark',         test: (h) => /(^|\.)genspark\.ai$/.test(h) },
+        { id: 'storm',     label: 'STORM (Stanford)', test: (h) => /(^|\.)storm\.(genature\.)?stanford\.edu$|(^|\.)storm\.stanford\.edu$/.test(h) },
+        { id: 'gamma',     label: 'Gamma',           test: (h) => /(^|\.)gamma\.app$|\.gamma\.site$/i.test(h) },
+        // v2.6 platforms (deep-research 4: AfterChat / Ophel / Navigator / cai-dumper sources)
+        { id: 'huggingchat', label: 'HuggingChat',    test: (h) => /(^|\.)huggingface\.co$/.test(h) },
+        { id: 'kagi',      label: 'Kagi Assistant',  test: (h) => /(^|\.)kagi\.com$/.test(h) },
+        { id: 'characterai', label: 'Character.AI',  test: (h) => /(^|\.)character\.ai$/.test(h) },
+        { id: 'stepfun',   label: 'StepFun',          test: (h) => /(^|\.)studio\.stepfun\.ai$|(^|\.)chat\.stepfun\.com$|(^|\.)stepfun\.ai$/.test(h) },
+        { id: 'sakana',    label: 'Sakana AI',        test: (h) => /(^|\.)sakana\.ai$/.test(h) },
+        { id: 'gaim',      label: 'Google AI Mode',   test: (h) => /(^|\.)google\.com$/.test(h) },
+        { id: 'pi',        label: 'Pi',               test: (h) => /(^|\.)pi\.ai$/.test(h) },
+        { id: 'generic',   label: 'AI Chat',          test: () => true }
+    ];
+
+    const PLATFORM = PLATFORM_TABLE.find(p => p.test(HOSTNAME)) || PLATFORM_TABLE[PLATFORM_TABLE.length - 1];
+    const IS_AISTUDIO = PLATFORM.id === 'aistudio';
+
+    //================================================================================
+    // CONFIGURATION (per-platform persisted settings)
+    //================================================================================
+
+    // v2.3: single source of truth for the version reported in exported front
+    // matter (was a hardcoded "1.0.0" that drifted from the real script version).
+    const SCRIPT_VERSION = '2.6.2';
+
+    const DEFAULT_CONFIG = {
+        // Format & content
+        FORMAT: 'md',                 // 'md' | 'json' | 'jsonl' | 'sharegpt' | 'alpaca' | 'txt' | 'csv' | 'html' | 'pdf' | 'zip'
+        INCLUDE_USER: true,
+        INCLUDE_MODEL: true,
+        INCLUDE_THINKING: true,
+        COLLAPSIBLE_THINKING: true,
+        INCLUDE_CODE_EXECUTION: true,
+        COLLAPSIBLE_CODE_EXECUTION: true,
+        COLLAPSIBLE_CODE_RESULT: true,
+        INCLUDE_SYSTEM_PROMPT: true,  // from Optimizer UI script
+        // Message range
+        RANGE_MODE: 'all',            // 'all' | 'custom' | 'specific'
+        RANGE_START: 1,
+        RANGE_END: 0,
+        RANGE_IDS: [],
+        // Images
+        INCLUDE_IMAGES: true,
+        IMAGE_EMBED: true,            // base64 data URLs inline (image-embed exporter style)
+        IMAGE_APPEND_AT_END: false,   // image-embed exporter: references at end
+        // Extras (from referenced exporters)
+        YAML_FRONTMATTER: true,       // RevivalStack
+        TOC: true,                    // RevivalStack
+        BACK_TO_TOP: true,            // RevivalStack
+        TURN_NUMBERS: false,          // base script
+        TIMESTAMP: true,             // AI Chat Markdown Exporter
+        ROLE_EMOJI: true,             // Optimizer UI
+        STRIP_EMOJI: false,           // Optimizer UI (strict mode)
+        FILENAME_TEMPLATE: '{title}_{date}', // v2.3: chat name + date by default
+        // Extraction
+        EXTRACTION_MODE: 'xhr',       // AI Studio: 'xhr' | 'dom'; v2: 'api' | 'dom' on supported platforms
+        GENERIC_PASSES: 2,           // stitched multi-pass DOM capture
+        // UI
+        BUTTON_CORNER: 'middle-right',// docked to the right edge, vertically centered (v2.2; drag snaps to 6 points)
+        BUTTON_CORNER_MIGRATED: false,// one-time upgrade of the old 'bottom-right' default
+        NOTIFY_TOASTS: true,
+        HINT_DISMISSED: false,
+        // Turbo virtualization (Optimizer UI — v2.2: opt-in on ALL platforms with a turn
+        // container; pruning is suspended during exports and pruned turns are shadow-stored)
+        TURBO_ENABLED: false,
+        TURBO_MAX_VISIBLE: 35,
+        TURBO_MAX_CACHE: 50,
+        TURBO_RESTORE_COUNT: 10,
+        // Watch Mode (Loominary-style realtime recorder)
+        WATCH_MODE: false,
+        WATCH_DIALOG_PANES: true,
+        // ---- v2 QOL features (toggleable) ----
+        AUTOPIN: false,               // keep chat pinned to bottom while streaming
+        COPY_CODE: true,              // copy buttons on every <pre>
+        COPY_CODE_LABEL: true,        // language label on code blocks
+        WIDE_MODE: false,             // wide-layout CSS injection
+        KEEP_ALIVE: false,            // anti-idle heartbeat (platform-specific ping)
+        AUTO_CONTINUE: false,         // click "Continue generating" when it appears
+        TOKEN_HUD: false,             // floating stats: chars/words/tokens/messages
+        AUTO_COLLAPSE_CODE: true,     // auto-collapse long code blocks
+        ZEN_MODE: false,              // hide sidebars/distractions (CSS only)
+        SHOW_STATS: true,             // telemetry strip in exports
+        // NotebookLM artifacts
+        NBLM_ARTIFACTS: true,         // include notes/slides/audio/studio outputs in exports
+        NBLM_SOURCE_LIST: true,        // include source citations
+        // ---- v2.5 QOL features (deep-research round 3: gripes catalog + 51 scripts) ----
+        INPUT_AUTOGROW: true,          // composer auto-grow instead of 2-line scrollbox
+        DRAFT_GUARD: true,             // autosave unsent input per-URL, restore on focus
+        SCROLL_GUARD: true,            // suppress auto-scroll hijack while scrolled up
+        JUMP_BOTTOM: true,             // floating "jump to bottom" pill when scrolled up
+        ENTER_SEND: true,              // Enter sends (false => Ctrl+Enter sends, Enter = newline)
+        INPUT_FOCUS: true,             // refocus composer after each response
+        PROMPT_HISTORY: true,          // recall previous prompts in chat (up-arrow in empty composer)
+        NICE_SCROLL: true,            // scroll-snap/overlay de-hijack + End key jump
+        // ---- v2.6 QOL (deep-research round 4) ----
+        SOUND_ON_COMPLETE: false,      // beep when a response finishes
+        STREAMING_GUARD: true,        // warn (not export) while a reply is still streaming
+        CLAUDE_QUOTA_BAR: false,      // 5h/weekly usage bar under composer (claude.ai)
+        DEEPSEEK_TOKEN_USAGE: false   // real accumulated token usage (DeepSeek)
+    };
+
+    const STORAGE_KEY = 'powerllm_config_v2';
+
+    let CONFIG = JSON.parse(JSON.stringify(DEFAULT_CONFIG));
+
+    // Values injected by userscript managers come from trusted script storage only.
+    function loadSettings() {
+        try {
+            const saved = typeof GM_getValue === 'function' ? GM_getValue(STORAGE_KEY, null) : null;
+            if (saved) {
+                const parsed = JSON.parse(saved);
+                CONFIG = Object.assign({}, DEFAULT_CONFIG, parsed);
+                if (!Array.isArray(CONFIG.RANGE_IDS)) CONFIG.RANGE_IDS = [];
+                CONFIG.RANGE_IDS = [...new Set(CONFIG.RANGE_IDS.map(Number).filter(n => Number.isFinite(n) && n >= 1))].sort((a, b) => a - b);
+                if (CONFIG.RANGE_MODE === 'specific' && CONFIG.RANGE_IDS.length === 0) CONFIG.RANGE_MODE = 'all';
+                // v2.2: migrate the old default corner (bottom-right) to the right-edge dock once.
+                if (!CONFIG.BUTTON_CORNER_MIGRATED) {
+                    if (CONFIG.BUTTON_CORNER === 'bottom-right') CONFIG.BUTTON_CORNER = 'middle-right';
+                    CONFIG.BUTTON_CORNER_MIGRATED = true;
+                    saveSettings();
+                }
+                log('Settings loaded from storage.', 'success');
+            }
+        } catch (e) {
+            log(`Failed to load settings: ${e.message}`, 'error');
+        }
+    }
+
+    function saveSettings() {
+        try {
+            if (typeof GM_setValue === 'function') {
+                GM_setValue(STORAGE_KEY, JSON.stringify(CONFIG));
+            }
+        } catch (e) {
+            log(`Failed to save settings: ${e.message}`, 'error');
+        }
+    }
+
+    function log(msg, type = 'info') {
+        const color = type === 'success' ? '#34a853' : type === 'error' ? '#ea4335' : type === 'warn' ? '#fbbc04' : '#e8eaed';
+        const out = typeof console !== 'undefined' ? console : null;
+        if (out && out.log) out.log(`%c[PowerLLM] ${msg}`, `color: ${color}; font-weight: bold;`);
+    }
+
+    //================================================================================
+    // GENERIC UTILITIES
+    //================================================================================
+
+    function delay(ms) { return new Promise(resolve => setTimeout(resolve, ms)); }
+
+    function debounce(func, wait) {
+        let timeout;
+        return function(...args) {
+            if (typeof clearTimeout === 'function' && timeout) clearTimeout(timeout);
+            timeout = setTimeout(() => func.apply(this, args), wait);
+        };
+    }
+
+    function formatSize(numChars) {
+        if (numChars < 1024) return `${numChars} chars`;
+        if (numChars < 1024 * 1024) return `${(numChars / 1024).toFixed(1)} KB`;
+        return `${(numChars / (1024 * 1024)).toFixed(2)} MB`;
+    }
+
+    function safeFilename(title, extension) {
+        const cleaned = String(title || '')
+            .replace(/[<>:"/\\|?*\u0000-\u001f]/g, '_')
+            .replace(/\s+/g, '_')
+            .replace(/_+/g, '_')
+            .replace(/^_+|_+$/g, '')
+            .substring(0, 100);
+        return `${cleaned || 'PowerLLM_Export'}.${extension}`;
+    }
+
+    // RevivalStack-style filename template with placeholders.
+    function buildFilenameFromTemplate(conv) {
+        let tpl = CONFIG.FILENAME_TEMPLATE || '{title}_{date}';
+        const tags = extractTitleTags(conv.title)
+            .map(t => t.replace(/^#/, ''))
+            .filter(t => !/^\d{6,}$/.test(t));
+        const map = {
+            '{platform}': PLATFORM.label.replace(/[^A-Za-z0-9]/g, ''),
+            '{title}': (conv.title || 'chat').trim(),
+            '{date}': new Date().toISOString().slice(0, 10),
+            '{timestamp}': new Date().toISOString().replace(/[:T]/g, '-').substring(0, 16),
+            '{timestamplocal}': new Date().toISOString().slice(0, 10),
+            '{tag}': tags[0] || tags.length ? '' : '',
+            '{tags}': tags.join('_')
+        };
+        // {tag1}..{tag9}
+        for (let i = 1; i <= 9; i++) map[`{tag${i}}`] = tags[i - 1] || '';
+        let name = tpl;
+        for (const [k, v] of Object.entries(map)) name = name.split(k).join(v);
+        return name;
+    }
+
+    // Auto-extract hashtags from chat titles, ignoring date-style numeric tags (RevivalStack).
+    function extractTitleTags(title) {
+        const t = String(title || '');
+        const out = [];
+        const re = /#[^\s#]+/g;
+        let m;
+        while ((m = re.exec(t)) !== null) out.push(m[0]);
+        return out;
+    }
+
+    function triggerDownload(content, filename, mimeType = 'text/markdown;charset=utf-8') {
+        const blob = new Blob([content], { type: mimeType });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(() => URL.revokeObjectURL(url), 30000);
+    }
+
+    function copyTextToClipboard(text) {
+        if (navigator.clipboard && window.isSecureContext) {
+            return navigator.clipboard.writeText(text);
+        }
+        return new Promise((resolve, reject) => {
+            const textarea = document.createElement('textarea');
+            textarea.value = text;
+            textarea.style.cssText = 'position:fixed;opacity:0;pointer-events:none;';
+            document.body.appendChild(textarea);
+            textarea.select();
+            try {
+                document.execCommand('copy') ? resolve() : reject(new Error('execCommand copy failed'));
+            } catch (e) {
+                reject(e);
+            } finally {
+                document.body.removeChild(textarea);
+            }
+        });
+    }
+
+    // Optimizer UI script: strip emojis while never touching code spans/blocks.
+    function stripEmojisSafe(text) {
+        if (!text) return text;
+        const regex = /(```[\s\S]*?```|`[\s\S]*?`)|([\p{Emoji_Presentation}\p{Extended_Pictographic}])/gu;
+        return text.replace(regex, (match, codeBlock, emoji) => {
+            if (codeBlock) return codeBlock;
+            if (emoji) return '';
+            return match;
+        });
+    }
+
+    // Rough token estimate for the telemetry strip (Lanforia-style heuristic).
+    function estimateTokens(text) {
+        if (!text) return 0;
+        const words = String(text).split(/\s+/).filter(Boolean).length;
+        const cjk = (String(text).match(/[\u3400-\u9fff\u3040-\u30ff]/g) || []).length;
+        return Math.round(words * 1.3 + cjk * 1.1);
+    }
+
+    //================================================================================
+    // NORMALIZED CONVERSATION MODEL
+    //================================================================================
+    // Every engine (AI Studio XHR / DOM, generic site adapters, Watch Mode, v2 API
+    // engines, NotebookLM artifacts) produces this shape, and every format builder
+    // consumes it:
+    //
+    // conv = {
+    //   title, platform, url, date, systemPrompt,
+    //   source: 'xhr' | 'dom' | 'watch' | 'api' | 'idb',
+    //   messages: [{
+    //     index,            // 1-based original conversation index
+    //     role: 'user' | 'model',
+    //     kind: 'user' | 'response' | 'thinking' | 'code' | 'code_result',
+    //     text,             // main content (markdown)
+    //     thinking,         // reasoning content
+    //     code, codeResult, // code execution blocks
+    //     images: [{ kind: 'data'|'url', src }],
+    //     timestamp, model
+    //   }],
+    //   artifacts: [          // v2: NotebookLM Studio outputs & similar side products
+    //     { kind: 'notes'|'slides'|'audio_overview'|'mindmap'|'report'|'source_list',
+    //       title, text, data, mime, url }
+    //   ]
+    // }
+    //================================================================================
+
+    function emptyConversation() {
+        return {
+            title: '',
+            platform: PLATFORM.label,
+            url: PAGE_URL,
+            date: new Date().toISOString(),
+            systemPrompt: '',
+            source: 'dom',
+            messages: [],
+            artifacts: []
+        };
+    }
+
+    //================================================================================
+    // MESSAGE RANGE SELECTION (from the AI Studio base script v4.0/v4.1)
+    //================================================================================
+
+    function prepareMessageList(allMessages) {
+        const total = allMessages.length;
+
+        if (total === 0) {
+            return { list: [], from: 1, to: 0, total: 0, outOfBounds: false, indexMap: [], ids: [] };
+        }
+
+        if (CONFIG.RANGE_MODE === 'specific') {
+            const ids = [...new Set(CONFIG.RANGE_IDS.map(Number).filter(n => Number.isFinite(n) && n >= 1 && n <= total))].sort((a, b) => a - b);
+            const list = ids.map(n => allMessages[n - 1]);
+            return {
+                list,
+                from: ids.length ? ids[0] : 1,
+                to: ids.length ? ids[ids.length - 1] : 0,
+                total,
+                outOfBounds: false,
+                indexMap: ids,
+                ids
+            };
+        }
+
+        if (CONFIG.RANGE_MODE !== 'custom') {
+            const indexMap = Array.from({ length: total }, (_, i) => i + 1);
+            return { list: allMessages, from: 1, to: total, total, outOfBounds: false, indexMap, ids: [] };
+        }
+
+        let start = parseInt(CONFIG.RANGE_START, 10);
+        if (!Number.isFinite(start) || start < 1) start = 1;
+
+        let end = parseInt(CONFIG.RANGE_END, 10);
+        if (!Number.isFinite(end) || end < 1) end = total;
+        end = Math.min(end, total);
+
+        if (start > total) {
+            return { list: [], from: start, to: end, total, outOfBounds: true, indexMap: [], ids: [] };
+        }
+        if (end < start) end = start;
+
+        const indexMap = Array.from({ length: end - start + 1 }, (_, i) => start + i);
+        return { list: allMessages.slice(start - 1, end), from: start, to: end, total, outOfBounds: false, indexMap, ids: [] };
+    }
+
+    function compressIndices(ids) {
+        if (!ids || ids.length === 0) return 'none';
+        const sorted = [...ids].sort((a, b) => a - b);
+        const parts = [];
+        let start = sorted[0];
+        let prev = sorted[0];
+        for (let i = 1; i <= sorted.length; i++) {
+            if (sorted[i] === prev + 1) { prev = sorted[i]; continue; }
+            parts.push(start === prev ? `${start}` : `${start}-${[prev]}`);
+            start = prev = sorted[i];
+        }
+        return parts.join(', ');
+    }
+
+    function formatRangeNote(meta) {
+        if (CONFIG.RANGE_MODE === 'custom') {
+            return `> Exported range: messages ${meta.from}-${meta.to} of ${meta.total}\n\n`;
+        }
+        if (CONFIG.RANGE_MODE === 'specific') {
+            return `> Exported messages: ${compressIndices(meta.ids)} of ${meta.total}\n\n`;
+        }
+        return '';
+    }
+
+    function firstSentencePreview(text, limit = 84) {
+        const t = String(text || '').replace(/\s+/g, ' ').trim();
+        if (!t) return '';
+        const m = t.slice(0, limit).match(/^[^.!?。！？]*[.!?。！？]/);
+        let s = m ? m[0].trim() : t;
+        if (s.length > limit) {
+            s = t.slice(0, limit - 1).replace(/\s+\S*$/, '').trim();
+        }
+        return s.length < t.length ? `${s}…` : s;
+    }
+
+    //================================================================================
+    // IMAGE EMBEDDING ENGINE (v4.0 base script + image-embed exporter)
+    //================================================================================
+
+    const MAX_EMBED_IMAGE_BYTES = 15 * 1024 * 1024;
+    const MAX_IMAGES_PER_TURN = 20;
+
+    function blobToDataUrl(blob) {
+        return new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(reader.result);
+            reader.onerror = () => reject(new Error('FileReader error'));
+            reader.readAsDataURL(blob);
+        });
+    }
+
+    // Cross-origin image fetch via GM_xmlhttpRequest (bypasses CORS).
+    function fetchViaGM(url) {
+        return new Promise((resolve, reject) => {
+            if (typeof GM_xmlhttpRequest !== 'function') {
+                reject(new Error('GM_xmlhttpRequest unavailable'));
+                return;
+            }
+            GM_xmlhttpRequest({
+                method: 'GET',
+                url,
+                responseType: 'blob',
+                timeout: 20000,
+                onload: (res) => (res.status === 200 && res.response)
+                    ? resolve(res.response)
+                    : reject(new Error(`HTTP ${res.status}`)),
+                onerror: () => reject(new Error('network error')),
+                ontimeout: () => reject(new Error('timeout'))
+            });
+        });
+    }
+
+    async function imageToDataUrl(url) {
+        if (!url || /^(data:)/i.test(url)) return null;
+
+        const convert = async (fetcher) => {
+            const blob = await fetcher();
+            if (!blob || !(blob.type || '').startsWith('image/')) {
+                throw new Error('response is not an image');
+            }
+            if (blob.size > MAX_EMBED_IMAGE_BYTES) {
+                throw new Error(`image too large (${(blob.size / (1024 * 1024)).toFixed(1)} MB)`);
+            }
+            return await blobToDataUrl(blob);
+        };
+
+        try {
+            return await convert(async () => {
+                const res = await fetch(url, { mode: 'cors', credentials: 'omit' });
+                if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                return await res.blob();
+            });
+        } catch (e) {
+            try {
+                return await convert(() => fetchViaGM(url));
+            } catch (e2) {
+                log(`Image embed failed for "${url.substring(0, 80)}": ${e2.message}. Keeping link.`, 'warn');
+                return null;
+            }
+        }
+    }
+
+    // image-embed exporter style: collect data URLs and append them at the end of
+    // the markdown, with a note for code-capable AIs at the top.
+    function appendImageAppendix(md, appendixImages) {
+        if (!CONFIG.IMAGE_EMBED || !appendixImages || appendixImages.length === 0) return md;
+        let out = md;
+        out += `\n\n---\n\n## Embedded Images\n\n`;
+        out += `> Note for AI tools: the images below are base64 data URLs referenced in the conversation.\n`;
+        for (const entry of appendixImages) {
+            out += `\n**${entry.label}** (${entry.hint || 'inline'})\n\n`;
+            out += `![${entry.label}](${entry.src})\n\n`;
+        }
+        return out;
+    }
+
+    //================================================================================
+    // FORMAT BUILDERS — consume the normalized conversation model
+    //================================================================================
+
+    // Collates thinking-only / code-only messages into the following response turn
+    // (same buffering the MD builder does inline) so TXT/HTML/CSV see complete turns.
+    function collateTurns(messages) {
+        const turns = [];
+        let pendingThinking = [];
+        let pendingCode = [];
+
+        for (const msg of messages) {
+            if (msg.kind === 'thinking') {
+                if (CONFIG.INCLUDE_THINKING && msg.thinking) pendingThinking.push(msg.thinking);
+                continue;
+            }
+            if (msg.kind === 'code' || msg.kind === 'code_result') {
+                if (CONFIG.INCLUDE_CODE_EXECUTION) {
+                    if (msg.code) pendingCode.push({ type: 'code', content: msg.code });
+                    if (msg.codeResult) pendingCode.push({ type: 'result', content: msg.codeResult });
+                }
+                continue;
+            }
+
+            if (msg.role === 'user') {
+                pendingThinking = [];
+                pendingCode = [];
+                turns.push({ ...msg, thinking: msg.thinking || '' });
+                continue;
+            }
+
+            // model response turn: attach buffered thinking/code
+            const merged = { ...msg };
+            if (pendingThinking.length > 0 && CONFIG.INCLUDE_THINKING) {
+                merged.thinking = [pendingThinking.join('\n\n'), merged.thinking || ''].filter(Boolean).join('\n\n');
+            }
+            if (pendingCode.length > 0 && CONFIG.INCLUDE_CODE_EXECUTION) {
+                const code = pendingCode.filter(b => b.type === 'code').map(b => b.content).join('\n\n');
+                const result = pendingCode.filter(b => b.type === 'result').map(b => b.content).join('\n\n');
+                merged.code = [code, merged.code || ''].filter(Boolean).join('\n\n');
+                merged.codeResult = [result, merged.codeResult || ''].filter(Boolean).join('\n\n');
+            }
+            pendingThinking = [];
+            pendingCode = [];
+            turns.push(merged);
+        }
+
+        // trailing code-only tail gets its own synthetic turn
+        if (pendingCode.length > 0 && CONFIG.INCLUDE_CODE_EXECUTION && CONFIG.INCLUDE_MODEL) {
+            turns.push({
+                index: turns.length ? turns[turns.length - 1].index : 1,
+                role: 'model',
+                kind: 'response',
+                text: '',
+                thinking: '',
+                code: pendingCode.filter(b => b.type === 'code').map(b => b.content).join('\n\n'),
+                codeResult: pendingCode.filter(b => b.type === 'result').map(b => b.content).join('\n\n'),
+                images: []
+            });
+        }
+
+        return turns;
+    }
+
+    const ROLE_ICON_USER = () => (CONFIG.ROLE_EMOJI && !CONFIG.STRIP_EMOJI ? '👤 ' : '');
+    const ROLE_ICON_MODEL = () => (CONFIG.ROLE_EMOJI && !CONFIG.STRIP_EMOJI ? '🤖 ' : '');
+
+    function roleLabel(role) {
+        return role === 'user' ? 'User' : PLATFORM.id === 'aistudio' ? 'Model' : 'Assistant';
+    }
+
+    function formatMessageHeader(role, originalIndex) {
+        const icon = role === 'user' ? ROLE_ICON_USER() : ROLE_ICON_MODEL();
+        const num = CONFIG.TURN_NUMBERS ? ` \`[#${originalIndex}]\`` : '';
+        return `### ${icon}**${roleLabel(role)}**${num}`;
+    }
+
+    function formatThinkingBlock(thinkingContent) {
+        const cleanedContent = String(thinkingContent || '')
+            .replace(/(\n\s*)+$/g, '')
+            .replace(/\n{3,}/g, '\n\n');
+        const quoted = cleanedContent.replace(/\n/g, '\n> ');
+
+        if (CONFIG.COLLAPSIBLE_THINKING) {
+            return `<details>\n<summary><strong>Thinking</strong></summary>\n\n> ${quoted}\n\n</details>\n\n`;
+        }
+        return `> **Thinking:**\n>\n> ${quoted}\n\n`;
+    }
+
+    function formatCodeExecutionBlocks(codeBlocks) {
+        let output = '';
+
+        for (const block of codeBlocks) {
+            if (block.type === 'code') {
+                const codeContent = `\`\`\`python\n${block.content}\n\`\`\``;
+                if (CONFIG.COLLAPSIBLE_CODE_EXECUTION) {
+                    output += `<details>\n<summary><strong>Executable Code</strong></summary>\n\n${codeContent}\n\n</details>\n\n`;
+                } else {
+                    output += `**Executable Code:**\n\n${codeContent}\n\n`;
+                }
+            } else if (block.type === 'result') {
+                const resultContent = `\`\`\`\n${block.content}\n\`\`\``;
+                if (CONFIG.COLLAPSIBLE_CODE_RESULT) {
+                    output += `<details>\n<summary><strong>Code Execution Result</strong></summary>\n\n${resultContent}\n\n</details>\n\n`;
+                } else {
+                    output += `**Code Execution Result:**\n\n${resultContent}\n\n`;
+                }
+            }
+        }
+
+        return output;
+    }
+
+    async function renderImagesMarkdown(refs, startIndex) {
+        const lines = await Promise.all(refs.map(async (ref, i) => {
+            let src = ref.src;
+            if (ref.kind === 'url' && CONFIG.IMAGE_EMBED) {
+                const dataUrl = await imageToDataUrl(ref.src);
+                if (dataUrl) src = dataUrl;
+            }
+            return `![Image ${startIndex + i}](${src})`;
+        }));
+        return lines.join('\n\n') + '\n\n';
+    }
+
+    // ---- YAML front matter + TOC (RevivalStack style) -------------------------------
+
+    function buildFrontMatter(conv, meta) {
+        if (!CONFIG.YAML_FRONTMATTER) return '';
+        const lines = ['---'];
+        lines.push(`title: "${String(conv.title || '').replace(/"/g, "'").replace(/\n/g, ' ')}"`);
+        lines.push(`platform: ${PLATFORM.label}`);
+        // v2.3: real tags — hashtags from the chat title, plus platform id and
+        // message-count context so the list is never uselessly empty.
+        const hashTags = extractTitleTags(conv.title).map(t => t.replace(/^#/, '')).filter(t => !/^\d{6,}$/.test(t));
+        const autoTags = [PLATFORM.id, `${meta.list.length}-messages`];
+        const allTags = [...hashTags, ...autoTags.filter(t => !hashTags.includes(t))];
+        lines.push(`tags: [${allTags.join(', ')}]`);
+        // v2.3: the account owner (from the platform's auth/user API), not the tool
+        const author = (conv.author && String(conv.author).trim()) || 'unknown';
+        lines.push(`author: "${String(author).replace(/"/g, "'")}"`);
+        lines.push(`message_count: ${meta.list.length}`);
+        lines.push(`exporter_version: "${SCRIPT_VERSION}"`);
+        lines.push(`date: ${new Date().toISOString().slice(0, 10)}`);
+        if (CONFIG.TIMESTAMP) lines.push(`exported_at: ${new Date().toISOString()}`);
+        if (conv.url) lines.push(`source_url: ${conv.url}`);
+        lines.push('---\n\n');
+        return lines.join('\n');
+    }
+
+    function buildTOC(conv, meta) {
+        if (!CONFIG.TOC) return '';
+        const items = [];
+        let q = 0;
+        for (const msg of meta.list) {
+            if (msg.role === 'user' && CONFIG.INCLUDE_USER) {
+                q++;
+                const anchor = `user-${msg.index}`;
+                items.push(`${'  '.repeat(0)}- [Q${q}: ${firstSentencePreview(msg.text || '[image]', 40)}](#${anchor})`);
+            }
+        }
+        if (items.length === 0) return '';
+        return `## Table of Contents\n\n${items.join('\n')}\n\n---\n\n`;
+    }
+
+    function backToTopLink() {
+        return CONFIG.BACK_TO_TOP ? `\n\n[⬆ Back to top](#powerllm-top)` : '';
+    }
+
+    //================================================================================
+    // MARKDOWN BUILDER
+    //================================================================================
+
+    // v2: render NotebookLM-style artifacts into the markdown export.
+    function renderArtifactsMarkdown(conv) {
+        if (!CONFIG.NBLM_ARTIFACTS || !conv.artifacts || conv.artifacts.length === 0) return '';
+        let out = `\n\n---\n\n## Artifacts & Studio Outputs\n\n`;
+        for (const a of conv.artifacts) {
+            const label = ARTIFACT_LABELS[a.kind] || 'Artifact';
+            out += `### ${label}: ${a.title || 'untitled'}\n\n`;
+            if (a.kind === 'audio_overview' && a.url) {
+                out += `Audio overview (${a.duration || 'unknown duration'}): [listen / download](${a.url})\n\n`;
+            }
+            if (a.text) {
+                if (a.kind === 'slides') {
+                    out += a.text.split(/\n(?=##?\s|\*\*Slide\b)/).map(s => s.trim()).filter(Boolean).map(s => `**Slide:**\n\n${s}`).join('\n\n') + '\n\n';
+                } else {
+                    out += `${a.text}\n\n`;
+                }
+            }
+            if (a.url && a.kind !== 'audio_overview') out += `Source: [${a.title || 'link'}](${a.url})\n\n`;
+        }
+        return out;
+    }
+
+    const ARTIFACT_LABELS = {
+        notes: '📝 Notes',
+        slides: '📊 Slides',
+        audio_overview: '🔊 Audio Overview',
+        mindmap: '🗺 Mind Map',
+        report: '📄 Report',
+        source_list: '📚 Sources'
+    };
+
+    async function generateMarkdown(conv, meta) {
+        let md = '';
+        md += buildFrontMatter(conv, meta);   // YAML front matter MUST be the very first block
+        md += `<a id="powerllm-top"></a>\n\n`;
+        md += `# ${conv.title || 'AI Conversation'}\n\n`;
+
+        if (CONFIG.INCLUDE_SYSTEM_PROMPT && conv.systemPrompt) {
+            md += `<details>\n<summary><strong>System Instructions</strong></summary>\n\n${conv.systemPrompt}\n\n</details>\n\n`;
+        }
+
+        md += formatRangeNote(meta);
+        md += buildTOC(conv, meta);
+
+        // image-embed exporter note when images get appended at the end
+        let appendixImages = [];
+        const usesAppendix = CONFIG.IMAGE_EMBED && CONFIG.INCLUDE_IMAGES;
+        if (usesAppendix) {
+            md += `> **Images:** ${countImages(conv, meta)} image(s) in this conversation; references appear inline.\n\n`;
+        }
+
+        let imageCounter = 0;
+        let pendingThinking = [];
+        let pendingCode = [];
+
+        for (const msg of meta.list) {
+            if (msg.kind === 'thinking') {
+                if (CONFIG.INCLUDE_THINKING && msg.thinking) pendingThinking.push(msg.thinking);
+                continue;
+            }
+            if (msg.kind === 'code' || msg.kind === 'code_result') {
+                if (CONFIG.INCLUDE_CODE_EXECUTION) {
+                    if (msg.code) pendingCode.push({ type: 'code', content: msg.code });
+                    if (msg.codeResult) pendingCode.push({ type: 'result', content: msg.codeResult });
+                }
+                continue;
+            }
+
+            if (msg.role === 'user') {
+                if (!CONFIG.INCLUDE_USER) { pendingThinking = []; pendingCode = []; continue; }
+                const images = (CONFIG.INCLUDE_IMAGES && msg.images) ? msg.images : [];
+                if (!msg.text && images.length === 0) continue;
+                md += `${msg.index === meta.from ? `<a id="user-${msg.index}"></a>\n\n` : ''}${formatMessageHeader('user', msg.index)}\n\n`;
+                if (CONFIG.TIMESTAMP && msg.timestamp) md += `*${msg.timestamp}*\n\n`;
+                if (msg.text) md += `${msg.text}\n\n`;
+                if (images.length > 0) {
+                    const rendered = await renderImagesForMessage(images, imageCounter + 1, appendixImages, `Image in message #${msg.index}`);
+                    md += rendered.md;
+                    imageCounter += images.length;
+                }
+                md += `---\n\n`;
+                pendingThinking = [];
+                pendingCode = [];
+            } else {
+                if (!CONFIG.INCLUDE_MODEL) { pendingThinking = []; pendingCode = []; continue; }
+                const images = (CONFIG.INCLUDE_IMAGES && msg.images) ? msg.images : [];
+                if (!msg.text && !msg.thinking && !msg.code && !msg.codeResult && images.length === 0 && pendingThinking.length === 0 && pendingCode.length === 0) continue;
+
+                md += `${formatMessageHeader('model', msg.index)}\n\n`;
+                if (CONFIG.TIMESTAMP && msg.timestamp) md += `*${msg.timestamp}*\n\n`;
+
+                if (CONFIG.INCLUDE_THINKING && pendingThinking.length > 0) {
+                    md += formatThinkingBlock(pendingThinking.join('\n\n'));
+                    pendingThinking = [];
+                }
+                if (CONFIG.INCLUDE_THINKING && msg.thinking) {
+                    md += formatThinkingBlock(msg.thinking);
+                }
+                if (CONFIG.INCLUDE_CODE_EXECUTION && pendingCode.length > 0) {
+                    md += formatCodeExecutionBlocks(pendingCode);
+                    pendingCode = [];
+                }
+                if (msg.code && CONFIG.INCLUDE_CODE_EXECUTION) md += formatCodeExecutionBlocks([{ type: 'code', content: msg.code }]);
+                if (msg.codeResult && CONFIG.INCLUDE_CODE_EXECUTION) md += formatCodeExecutionBlocks([{ type: 'result', content: msg.codeResult }]);
+
+                if (msg.text) md += `${msg.text}\n\n`;
+                if (images.length > 0) {
+                    const rendered = await renderImagesForMessage(images, imageCounter + 1, appendixImages, `Image in message #${msg.index}`);
+                    md += rendered.md;
+                    imageCounter += images.length;
+                }
+                md += `${backToTopLink()}\n\n`;
+                md += `---\n\n`;
+            }
+        }
+
+        if (CONFIG.INCLUDE_CODE_EXECUTION && pendingCode.length > 0 && CONFIG.INCLUDE_MODEL) {
+            md += `${formatMessageHeader('model', meta.to)}\n\n`;
+            md += formatCodeExecutionBlocks(pendingCode);
+            md += `---\n\n`;
+        }
+
+        if (CONFIG.STRIP_EMOJI) md = stripEmojisSafe(md);
+
+        md += renderArtifactsMarkdown(conv);
+
+        if (appendixImages.length > 0) {
+            md += `\n\n---\n\n## Embedded Images (base64)\n\n`;
+            for (let i = 0; i < appendixImages.length; i++) {
+                md += `**${appendixImages[i].label}:**\n\n`;
+                md += `![${appendixImages[i].label}](${appendixImages[i].src})\n\n`;
+            }
+            md += `\n> AI hint: ${appendixImages.length} images embedded above as base64; use code to decode if your viewer does not render data URLs.\n`;
+        }
+
+        return md;
+    }
+
+    function countImages(conv, meta) {
+        let n = 0;
+        for (const msg of meta.list) n += (msg.images ? msg.images.length : 0);
+        return n;
+    }
+
+    // Renders images either inline (default) or appended at the end
+    // (image-embed exporter style when IMAGE_APPEND_AT_END is set).
+    async function renderImagesForMessage(refs, startIndex, appendixImages, labelPrefix) {
+        let out = '';
+        for (let i = 0; i < refs.length; i++) {
+            const ref = refs[i];
+            let src = ref.src;
+            if (ref.kind === 'url' && CONFIG.IMAGE_EMBED) {
+                const dataUrl = await imageToDataUrl(ref.src);
+                if (dataUrl) src = dataUrl;
+            }
+            if (CONFIG.IMAGE_APPEND_AT_END && ref.kind === 'url') {
+                appendixImages.push({ label: `${labelPrefix} #${startIndex + i}`, src });
+                out += `![${labelPrefix} #${startIndex + i}](#image-${startIndex + i})\n\n`;
+            } else {
+                out += `![Image ${startIndex + i}](${src})\n\n`;
+            }
+        }
+        return { md: out };
+    }
+
+    //================================================================================
+    // JSON BUILDER (base script + Optimizer UI style)
+    //================================================================================
+
+    function generateJSON(conv, meta) {
+        const out = {
+            title: conv.title,
+            platform: conv.platform || PLATFORM.label,
+            url: conv.url,
+            date: new Date().toISOString(),
+            source: conv.source,
+            systemPrompt: conv.systemPrompt || undefined,
+            range: { mode: CONFIG.RANGE_MODE, from: meta.from, to: meta.to, total: meta.total, ids: meta.ids },
+            messageCount: meta.list.length,
+            exporter: 'PowerLLM v2.1.0',
+            messages: meta.list.map(msg => {
+                const record = {
+                    index: msg.index,
+                    role: msg.role,
+                    kind: msg.kind
+                };
+                if (msg.text) record.text = msg.text;
+                if (msg.thinking) record.thinking = msg.thinking;
+                if (msg.code) record.code = msg.code;
+                if (msg.codeResult) record.codeResult = msg.codeResult;
+                if (CONFIG.INCLUDE_IMAGES && msg.images && msg.images.length > 0) {
+                    record.images = msg.images.map(ref => ref.src);
+                }
+                if (msg.timestamp) record.timestamp = msg.timestamp;
+                if (msg.model) record.model = msg.model;
+                return record;
+            })
+        };
+        if (CONFIG.NBLM_ARTIFACTS && conv.artifacts && conv.artifacts.length > 0) {
+            out.artifacts = conv.artifacts.map(a => ({
+                kind: a.kind,
+                title: a.title,
+                text: a.text || undefined,
+                url: a.url || undefined,
+                mime: a.mime || undefined,
+                data: (a.kind === 'audio_overview' || a.mime) ? a.data : undefined
+            }));
+        }
+        return JSON.stringify(out, null, 2);
+    }
+
+    //================================================================================
+    // JSONL BUILDER (Finetune Exporter style — one JSON object per line)
+    //================================================================================
+
+    function generateJSONL(conv, meta) {
+        const lines = meta.list
+            .filter(m => (m.role === 'user' && CONFIG.INCLUDE_USER) || (m.role === 'model' && CONFIG.INCLUDE_MODEL))
+            .map(m => JSON.stringify({
+                index: m.index,
+                role: m.role,
+                kind: m.kind,
+                text: m.text || '',
+                thinking: (m.thinking && CONFIG.INCLUDE_THINKING) || undefined,
+                code: m.code || undefined,
+                codeResult: m.codeResult || undefined,
+                images: (CONFIG.INCLUDE_IMAGES && m.images && m.images.length) ? m.images.map(i => i.src) : undefined,
+                timestamp: m.timestamp || undefined
+            }));
+        if (lines.length === 0) return '';
+        return lines.join('\n') + '\n';
+    }
+
+    //================================================================================
+    // SHAREGPT BUILDER (Finetune Exporter style — {conversations:[{v:[{v,t}]}]})
+    //================================================================================
+
+    function generateShareGPT(conv, meta) {
+        const turns = collateTurns(meta.list)
+            .filter(m => (m.role === 'user' && CONFIG.INCLUDE_USER) || (m.role === 'model' && CONFIG.INCLUDE_MODEL));
+        const doc = {
+            conversations: [{
+                title: conv.title || 'AI Conversation',
+                url: conv.url,
+                platform: conv.platform || PLATFORM.label,
+                exported_at: new Date().toISOString(),
+                messages: turns.map(m => ({
+                    from: m.role === 'user' ? 'human' : 'gpt',
+                    value: [m.thinking && CONFIG.INCLUDE_THINKING ? `# Thinking\n${m.thinking}` : '',
+                            m.text || ''].filter(Boolean).join('\n\n')
+                }))
+            }]
+        };
+        return JSON.stringify(doc, null, 2);
+    }
+
+    //================================================================================
+    // ALPACA BUILDER (Finetune Exporter style — instruction pairs)
+    //================================================================================
+
+    function generateAlpaca(conv, meta) {
+        const turns = collateTurns(meta.list);
+        const rows = [];
+        for (let i = 0; i < turns.length; i++) {
+            if (turns[i].role !== 'user') continue;
+            const answer = [];
+            for (let j = i + 1; j < turns.length; j++) {
+                if (turns[j].role === 'user') break;
+                if (!CONFIG.INCLUDE_MODEL) break;
+                if (turns[j].thinking && CONFIG.INCLUDE_THINKING) answer.push(turns[j].thinking);
+                if (turns[j].text) answer.push(turns[j].text);
+                if (turns[j].code && CONFIG.INCLUDE_CODE_EXECUTION) answer.push('```\n' + turns[j].code + '\n```');
+            }
+            if (answer.length > 0) {
+                rows.push({
+                    instruction: turns[i].text || '',
+                    input: '',
+                    output: answer.join('\n\n')
+                });
+            }
+        }
+        return JSON.stringify(rows, null, 2);
+    }
+
+    //================================================================================
+    // TXT BUILDER (AI Chat Markdown Exporter style)
+    //================================================================================
+
+    function generateTXT(conv, meta) {
+        let out = '';
+        if (CONFIG.YAML_FRONTMATTER !== 'never') {
+            out += `Title: ${conv.title}\n`;
+            out += `Platform: ${PLATFORM.label}\n`;
+            if (CONFIG.TIMESTAMP) out += `Exported: ${new Date().toISOString()}\n`;
+            out += `Messages: ${meta.list.length} of ${meta.total}\n\n`;
+            out += `${'='.repeat(60)}\n\n`;
+        }
+        for (const msg of collateTurns(meta.list)) {
+            if (msg.role === 'user' && !CONFIG.INCLUDE_USER) continue;
+            if (msg.role === 'model' && !CONFIG.INCLUDE_MODEL) continue;
+            const label = `${msg.role === 'user' ? 'USER' : 'ASSISTANT'}${CONFIG.TURN_NUMBERS ? ` [#${msg.index}]` : ''}`;
+            out += `${'─'.repeat(60)}\n${label}\n${'─'.repeat(60)}\n`;
+            if (CONFIG.INCLUDE_THINKING && msg.thinking) {
+                out += `[THINKING]\n${msg.thinking}\n\n`;
+            }
+            if (msg.text) out += `${msg.text}\n\n`;
+        }
+        out += `${'─'.repeat(60)}\n`;
+        return out;
+    }
+
+    //================================================================================
+    // CSV BUILDER (image-embed exporter set)
+    //================================================================================
+
+    function csvEscape(value) {
+        const s = String(value == null ? '' : value);
+        if (/[",\n\r]/.test(s)) return `"${s.replace(/"/g, '""')}"`;
+        return s;
+    }
+
+    function generateCSV(conv, meta) {
+        const header = ['index', 'role', 'kind', 'text', 'thinking', 'code', 'code_result', 'image_count', 'timestamp'];
+        const rows = [header.join(',')];
+        for (const msg of collateTurns(meta.list)) {
+            rows.push([
+                msg.index,
+                msg.role,
+                msg.kind,
+                msg.text || '',
+                (CONFIG.INCLUDE_THINKING && msg.thinking) || '',
+                (CONFIG.INCLUDE_CODE_EXECUTION && msg.code) || '',
+                (CONFIG.INCLUDE_CODE_EXECUTION && msg.codeResult) || '',
+                (CONFIG.INCLUDE_IMAGES && msg.images) ? msg.images.length : 0,
+                msg.timestamp || ''
+            ].map(csvEscape).join(','));
+        }
+        return rows.join('\n');
+    }
+
+    //================================================================================
+    // HTML BUILDER (image-embed exporter: images back in original positions)
+    //================================================================================
+
+    function htmlEscape(s) {
+        return String(s == null ? '' : s)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;');
+    }
+
+    function generateHTML(conv, meta) {
+        let body = '';
+        for (const msg of collateTurns(meta.list)) {
+            if (msg.role === 'user' && !CONFIG.INCLUDE_USER) continue;
+            if (msg.role === 'model' && !CONFIG.INCLUDE_MODEL) continue;
+
+            const cls = msg.role === 'user' ? 'user' : 'model';
+            const parts = [];
+            if (CONFIG.INCLUDE_THINKING && msg.thinking) {
+                parts.push(`<details class="thinking"><summary>Thinking</summary><pre>${htmlEscape(msg.thinking)}</pre></details>`);
+            }
+            if (CONFIG.INCLUDE_CODE_EXECUTION && msg.code) {
+                parts.push(`<details class="code"><summary>Executable Code</summary><pre><code>${htmlEscape(msg.code)}</code></pre></details>`);
+            }
+            if (CONFIG.INCLUDE_CODE_EXECUTION && msg.codeResult) {
+                parts.push(`<details class="result"><summary>Code Execution Result</summary><pre>${htmlEscape(msg.codeResult)}</pre></details>`);
+            }
+            // minimal inline markdown rendering (strong/code headings) — no external libs
+            const textHtml = htmlEscape(msg.text || '')
+                .replace(/^### (.*)$/gm, '<h3>$1</h3>')
+                .replace(/^## (.*)$/gm, '<h2>$1</h2>')
+                .replace(/^# (.*)$/gm, '<h1>$1</h1>')
+                .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+                .replace(/`([^`]+)`/g, '<code>$1</code>')
+                .replace(/\n/g, '<br>');
+            parts.push(`<div class="text">${textHtml}</div>`);
+            if (CONFIG.INCLUDE_IMAGES && msg.images) {
+                for (const ref of msg.images) {
+                    parts.push(`<img src="${htmlEscape(ref.src)}" alt="image" loading="lazy">`);
+                }
+            }
+            body += `<section class="turn ${cls}">
+                <header>${htmlEscape(roleLabel(msg.role))}${CONFIG.TURN_NUMBERS ? ` [#${msg.index}]` : ''}</header>
+                ${parts.join('\n')}
+            </section>\n`;
+        }
+
+        const systemBlock = (CONFIG.INCLUDE_SYSTEM_PROMPT && conv.systemPrompt)
+            ? `<details class="system"><summary>System Instructions</summary><pre>${htmlEscape(conv.systemPrompt)}</pre></details>`
+            : '';
+
+        const title = htmlEscape(conv.title || 'AI Conversation');
+        const rangeNote = CONFIG.RANGE_MODE !== 'all'
+            ? `<p class="range">Exported messages ${meta.from}–${meta.to} of ${meta.total}</p>`
+            : '';
+
+        let artifactsHtml = '';
+        if (CONFIG.NBLM_ARTIFACTS && conv.artifacts && conv.artifacts.length > 0) {
+            const blocks = conv.artifacts.map(a => {
+                const label = ARTIFACT_LABELS[a.kind] || 'Artifact';
+                let inner = '';
+                if (a.text) inner += `<pre class="artifact">${htmlEscape(a.text)}</pre>`;
+                if (a.url && a.kind === 'audio_overview') {
+                    inner += `<audio controls preload="none"><source src="${htmlEscape(a.url)}">${htmlEscape(a.mime || 'audio/mpeg')}</source></audio>`;
+                } else if (a.url) {
+                    inner += `<p><a href="${htmlEscape(a.url)}" rel="noopener">source</a></p>`;
+                }
+                return `<details class="artifact"><summary>${label} — ${htmlEscape(a.title || 'untitled')}</summary>${inner}</details>`;
+            }).join('\n');
+            artifactsHtml = `<h2>Artifacts & Studio Outputs</h2>\n${blocks}`;
+        }
+
+        return `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${title} — PowerLLM Export</title>
+<style>
+:root { color-scheme: light dark; }
+body { font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; max-width: 860px; margin: 0 auto; padding: 24px; line-height: 1.6; }
+h1 { font-size: 1.6rem; }
+.turn { border: 1px solid rgba(128,128,128,0.35); border-radius: 10px; padding: 14px 18px; margin: 18px 0; }
+.turn.user { background: rgba(26,115,232,0.07); }
+.turn.model { background: rgba(52,168,83,0.07); }
+.turn header { font-weight: 700; text-transform: uppercase; font-size: 0.8rem; letter-spacing: 0.06em; opacity: 0.75; margin-bottom: 8px; }
+.turn .text { white-space: normal; word-wrap: break-word; }
+details { margin: 8px 0; }
+details pre { background: rgba(128,128,128,0.15); padding: 10px; border-radius: 6px; overflow-x: auto; white-space: pre-wrap; }
+img { max-width: 100%; height: auto; border-radius: 8px; margin: 8px 0; }
+.range { font-style: italic; opacity: 0.7; }
+footer { margin-top: 40px; font-size: 0.75rem; opacity: 0.6; }
+</style>
+</head>
+<body>
+<h1>${title}</h1>
+${systemBlock}
+${rangeNote}
+${body}
+${artifactsHtml}
+<footer>Exported by PowerLLM (AmenTheRock) — ${htmlEscape(PLATFORM.label)} — ${htmlEscape(new Date().toUTCString())}</footer>
+</body>
+</html>`;
+    }
+
+    //================================================================================
+    // PDF BUILDER (Venice AI Exporter style: open print window with styled HTML)
+    //================================================================================
+
+    function generatePDF(conv, meta) {
+        const html = generateHTML(conv, meta);
+        const w = window.open('', '_blank');
+        if (!w) {
+            showToast('Popup blocked — allow popups to use PDF export.', 'error');
+            return false;
+        }
+        w.document.open();
+        w.document.write(html);
+        w.document.close();
+        setTimeout(() => { try { w.print(); } catch (e) { log(`Print failed: ${e.message}`, 'warn'); } }, 400);
+        return true;
+    }
+
+    //================================================================================
+    // EXPORT ORCHESTRATION — build every format from one conversation
+    //================================================================================
+
+    function extForFormat(fmt) {
+        switch (fmt) {
+            case 'json': return 'json';
+            case 'jsonl': return 'jsonl';
+            case 'sharegpt': return 'json';
+            case 'alpaca': return 'json';
+            case 'txt': return 'txt';
+            case 'csv': return 'csv';
+            case 'html': return 'html';
+            case 'pdf': return 'pdf';
+            default: return 'md';
+        }
+    }
+
+    async function buildExport(conv, fmt) {
+        const meta = prepareMessageList(conv.messages);
+        if (meta.outOfBounds) {
+            return { error: `Range starts at message #${CONFIG.RANGE_START}, but only ${meta.total} messages exist.` };
+        }
+        if (meta.list.length === 0) {
+            return { error: 'The selected range contains no messages.' };
+        }
+
+        let content = null;
+        let mime = 'text/markdown;charset=utf-8';
+        let filenameBase = buildFilenameFromTemplate(conv);
+
+        switch (fmt) {
+            case 'json':
+                content = generateJSON(conv, meta);
+                mime = 'application/json;charset=utf-8';
+                break;
+            case 'jsonl':
+                content = generateJSONL(conv, meta);
+                mime = 'application/jsonl;charset=utf-8';
+                break;
+            case 'sharegpt':
+                content = generateShareGPT(conv, meta);
+                mime = 'application/json;charset=utf-8';
+                break;
+            case 'alpaca':
+                content = generateAlpaca(conv, meta);
+                mime = 'application/json;charset=utf-8';
+                break;
+            case 'txt':
+                content = generateTXT(conv, meta);
+                mime = 'text/plain;charset=utf-8';
+                break;
+            case 'csv':
+                content = generateCSV(conv, meta);
+                mime = 'text/csv;charset=utf-8';
+                break;
+            case 'html':
+                content = generateHTML(conv, meta);
+                mime = 'text/html;charset=utf-8';
+                break;
+            case 'pdf': {
+                const ok = generatePDF(conv, meta);
+                if (!ok) return { error: 'PDF export failed (popup blocked?)' };
+                return { ok: true, printed: true, meta };
+            }
+            default:
+                content = await generateMarkdown(conv, meta);
+                mime = 'text/markdown;charset=utf-8';
+        }
+
+        if (content == null) return { error: 'Empty export produced.' };
+        return {
+            ok: true,
+            content,
+            mime,
+            filename: safeFilename(filenameBase, extForFormat(fmt)),
+            meta,
+            conv
+        };
+    }
+
+    //================================================================================
+    // ZIP WRITER (no dependencies; STORE method — enough for text + base64 images)
+    // Ophel Atlas style: bundle the export + images into one ZIP archive.
+    //================================================================================
+
+    const CRC_TABLE = (() => {
+        const table = new Uint32Array(256);
+        for (let n = 0; n < 256; n++) {
+            let c = n;
+            for (let k = 0; k < 8; k++) {
+                c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+            }
+            table[n] = c >>> 0;
+        }
+        return table;
+    })();
+
+    function crc32(bytes) {
+        let c = 0xFFFFFFFF;
+        for (let i = 0; i < bytes.length; i++) {
+            c = CRC_TABLE[(c ^ bytes[i]) & 0xFF] ^ (c >>> 8);
+        }
+        return (c ^ 0xFFFFFFFF) >>> 0;
+    }
+
+    // Minimal ZIP builder (STORE = no compression; valid archives everywhere)
+    function createZip(files) {
+        // files: [{ name, data }] where data is a string (UTF-8 encoded here)
+        const encoder = new TextEncoder();
+        const chunks = [];
+        const central = [];
+        let offset = 0;
+
+        const u16 = (v) => [v & 0xFF, (v >> 8) & 0xFF];
+        const u32 = (v) => [v & 0xFF, (v >> 8) & 0xFF, (v >> 16) & 0xFF, (v >> 24) & 0xFF];
+
+        for (const file of files) {
+            const nameBytes = encoder.encode(file.name);
+            const dataBytes = typeof file.data === 'string' ? encoder.encode(file.data) : file.data;
+            const crc = crc32(dataBytes);
+
+            const local = [
+                ...u32(0x04034b50), ...u16(20), ...u16(0), ...u16(0), ...u16(0), ...u16(0),
+                ...u32(crc), ...u32(dataBytes.length), ...u32(dataBytes.length),
+                ...u16(nameBytes.length), ...u16(0)
+            ];
+            chunks.push(new Uint8Array(local), nameBytes, dataBytes);
+
+            central.push({
+                nameBytes, crc, size: dataBytes.length, offset
+            });
+            offset += local.length + nameBytes.length + dataBytes.length;
+        }
+
+        const centralChunks = [];
+        let centralSize = 0;
+        for (const c of central) {
+            const rec = [
+                ...u32(0x02014b50), ...u16(20), ...u16(20), ...u16(0), ...u16(0), ...u16(0), ...u16(0),
+                ...u32(c.crc), ...u32(c.size), ...u32(c.size),
+                ...u16(c.nameBytes.length), ...u16(0), ...u16(0), ...u16(0), ...u16(0), ...u32(0),
+                ...u32(c.offset)
+            ];
+            centralChunks.push(new Uint8Array(rec), c.nameBytes);
+            centralSize += rec.length + c.nameBytes.length;
+        }
+
+        const end = [
+            ...u32(0x06054b50), ...u16(0), ...u16(0),
+            ...u16(central.length), ...u16(central.length),
+            ...u32(centralSize), ...u32(offset), ...u16(0)
+        ];
+
+        const total = [...chunks, ...centralChunks, new Uint8Array(end)];
+        return new Blob(total, { type: 'application/zip' });
+    }
+
+    //================================================================================
+    // TOASTS (base script Material Design style)
+    //================================================================================
+
+    const Z_INDEX = 2147483647;
+
+    function showToast(message, type = 'info') {
+        if (!CONFIG.NOTIFY_TOASTS) {
+            log(message.replace(/\n/g, ' '), type === 'error' ? 'error' : 'info');
+            return;
+        }
+        try {
+            const toast = document.createElement('div');
+            toast.className = `powerllm-toast ${type}`;
+            toast.textContent = message;
+            document.body.appendChild(toast);
+            requestAnimationFrame(() => toast.classList.add('visible'));
+            setTimeout(() => {
+                toast.classList.remove('visible');
+                setTimeout(() => toast.remove(), 300);
+            }, 3800);
+        } catch (e) {
+            log(`Toast error: ${e.message}`, 'error');
+        }
+    }
+
+    //================================================================================
+    // HTML -> MARKDOWN CONVERTER (Optimizer UI script, verbatim engine)
+    //================================================================================
+
+    // v2.6: pre-pass — tag <a><sup>N</sup></a> nodes with a footnote id so the
+    // 'sup' case emits [^N], and collect their hrefs as footnote definitions.
+    function collectFootnotes(root) {
+        const defs = [];
+        if (!root || !root.querySelectorAll) return defs;
+        let n = 0;
+        for (const a of root.querySelectorAll('a')) {
+            const sup = a.querySelector('sup');
+            if (!sup) continue;
+            n++;
+            const label = sup.textContent.trim() || String(n);
+            a.__plFootnote = `[^${label}]`;
+            sup.__plFootnote = `[^${label}]`;
+            defs.push(`[^${label}]: ${a.getAttribute('href') || ''}`);
+        }
+        return defs;
+    }
+
+    function htmlToMarkdown(node) {
+        if (!node) return '';
+        if (node.nodeType === 3) return node.nodeValue;
+        if (node.nodeType !== 1) return '';
+
+        const tagName = node.tagName.toLowerCase();
+        if (tagName === 'ms-thought-chunk') return '';
+        if (tagName === 'ms-code-block') {
+            const lang = node.getAttribute('data-test-language') || '';
+            const code = node.querySelector('pre code')?.textContent || '';
+            return '\n\n```' + lang + '\n' + code + '\n```\n\n';
+        }
+
+        let childrenMarkdown = '';
+        node.childNodes.forEach(child => childrenMarkdown += htmlToMarkdown(child));
+
+        switch (tagName) {
+            case 'p': return '\n\n' + childrenMarkdown.trim() + '\n\n';
+            case 'strong': case 'b': return '**' + childrenMarkdown + '**';
+            case 'em': case 'i': return '*' + childrenMarkdown + '*';
+            case 'a':
+                let cleanHref = node.getAttribute('href') || '';
+                if (cleanHref.startsWith('https://www.google.com/url?sa=')) {
+                    try { cleanHref = new URL(cleanHref).searchParams.get('q') || cleanHref; } catch (e) {}
+                }
+                return '[' + childrenMarkdown + '](' + cleanHref + ')';
+            case 'ul': case 'ol': return '\n' + childrenMarkdown + '\n';
+            case 'li':
+                const listAncestor = node.closest('ul, ol');
+                if (listAncestor && listAncestor.tagName.toLowerCase() === 'ol') {
+                    const index = Array.from(listAncestor.querySelectorAll('li')).indexOf(node) + 1;
+                    return index + '. ' + childrenMarkdown.trim() + '\n';
+                }
+                return '* ' + childrenMarkdown.trim() + '\n';
+            case 'h1': return '\n\n# ' + childrenMarkdown.trim() + '\n\n';
+            case 'h2': return '\n\n## ' + childrenMarkdown.trim() + '\n\n';
+            case 'h3': return '\n\n### ' + childrenMarkdown.trim() + '\n\n';
+            case 'h4': case 'h5': case 'h6': return '\n\n#### ' + childrenMarkdown.trim() + '\n\n';
+            case 'br': return '\n';
+            // v2.6 fidelity upgrades (inkpour exporter techniques):
+            case 'kbd': return '`' + childrenMarkdown + '`';
+            case 'abbr': {
+                const t = node.getAttribute('title') || '';
+                return t ? childrenMarkdown + ' (' + t + ')' : childrenMarkdown;
+            }
+            case 'sup': {
+                // <a><sup>1</sup></a> citations -> [^1] footnote refs (Perplexity style)
+                const inner = childrenMarkdown.trim();
+                if (node.querySelector('a') || /^[0-9]+$/.test(inner)) {
+                    return node.__plFootnote || `[^${inner}]`;
+                }
+                return '^' + childrenMarkdown;
+            }
+            case 'details': {
+                // Claude thinking accordions -> blockquote summary
+                const summary = node.querySelector('summary');
+                const body = Array.from(node.childNodes)
+                    .filter(n => n !== summary)
+                    .map(n => htmlToMarkdown(n)).join('').trim();
+                const label = summary ? summary.textContent.trim() : 'Details';
+                return '\n> **' + label + ':** ' + body.replace(/\n/g, '\n> ') + '\n';
+            }
+            case 'img': {
+                const src = node.getAttribute('src') || '';
+                const alt = node.getAttribute('alt') || 'image';
+                if (src.startsWith('data:')) return '[embedded image]';
+                if (src.startsWith('blob:')) return '[blob image — not persistent]';
+                return '![' + alt + '](' + src + ')';
+            }
+            default: return childrenMarkdown;
+        }
+    }
+
+    //================================================================================
+    // AI STUDIO ENGINE — XHR INTERCEPTOR (base script, verbatim logic)
+    //================================================================================
+
+    // XHR State
+    let capturedChatData = null;
+    let capturedTimestamp = 0;
+
+    // DOM State
+    let isScrolling = false;
+    let collectedDOMData = new Map();
+    let collectedDOMImages = new Map(); // turnNode -> [{src}]
+    let scrollCount = 0;
+    let abortController = null;
+
+    const SCROLL_DELAY_MS = 50;
+    const RAW_MODE_RENDER_DELAY_MS = 300;
+    const THOUGHT_EXPAND_DELAY_MS = 500;
+    const THOUGHT_MIN_LENGTH = 10;
+    const MAX_SCROLL_ATTEMPTS = 10000;
+    const BOTTOM_DETECTION_TOLERANCE = 10;
+    const MIN_SCROLL_DISTANCE_THRESHOLD = 5;
+    const SCROLL_PARENT_SEARCH_DEPTH = 5;
+    const FINAL_COLLECTION_DELAY_MS = 300;
+    const UPWARD_SCROLL_DELAY_MS = 1000;
+    const SCROLL_INCREMENT_INITIAL = 150;
+    const MAX_IMAGE_SCAN_DEPTH = 14;
+
+    //================================================================================
+    // CORE XHR INTERCEPTOR
+    //================================================================================
+
+    let xhrPatched = false;
+    function installXHRInterceptor() {
+        if (xhrPatched || typeof XMLHttpRequest === 'undefined') return;
+        xhrPatched = true;
+
+        const originalOpen = XMLHttpRequest.prototype.open;
+        const originalSend = XMLHttpRequest.prototype.send;
+
+        XMLHttpRequest.prototype.open = function(method, url) {
+            this._url = url;
+            return originalOpen.apply(this, arguments);
+        };
+
+        XMLHttpRequest.prototype.send = function(body) {
+            this.addEventListener('load', function() {
+                if (this._url && (
+                    this._url.includes('ResolveDriveResource') ||
+                    this._url.includes('CreatePrompt') ||
+                    this._url.includes('UpdatePrompt')
+                )) {
+                    try {
+                        const rawText = this.responseText.replace(/^\)\]\}'/, '').trim();
+                        let json = JSON.parse(rawText);
+
+                        if (Array.isArray(json) && json.length > 0) {
+                            let endpoint = 'ResolveDriveResource';
+                            if (this._url.includes('CreatePrompt')) endpoint = 'CreatePrompt';
+                            else if (this._url.includes('UpdatePrompt')) endpoint = 'UpdatePrompt';
+
+                            // Normalize structure: ResolveDriveResource returns [[...]], others [...]
+                            if (typeof json[0] === 'string' && json[0].startsWith('prompts/')) {
+                                json = [json];
+                            }
+
+                            log(`${endpoint} intercepted. Size: ${rawText.length} chars.`, 'success');
+                            capturedChatData = json;
+                            capturedTimestamp = Date.now();
+                        }
+                    } catch (err) {
+                        log(`XHR interceptor error: ${err.message}`, 'error');
+                    }
+                }
+            });
+            return originalSend.apply(this, arguments);
+        };
+    }
+
+    //================================================================================
+    // XHR PARSING LOGIC (base script)
+    //================================================================================
+
+    function isTurn(arr) {
+        if (!Array.isArray(arr)) return false;
+        return arr.includes('user') || arr.includes('model');
+    }
+
+    function findHistoryRecursive(node, depth = 0, quiet = false) {
+        if (depth > 4) return null;
+        if (!Array.isArray(node)) return null;
+
+        const firstFew = node.slice(0, 5);
+        const childrenAreTurns = firstFew.some(child => isTurn(child));
+
+        if (childrenAreTurns) {
+            if (!quiet) log(`Found history at depth ${depth}. Contains ${node.length} items.`, 'info');
+            return node;
+        }
+
+        for (const child of node) {
+            if (Array.isArray(child)) {
+                const result = findHistoryRecursive(child, depth + 1, quiet);
+                if (result) return result;
+            }
+        }
+        return null;
+    }
+
+    function isImageUrl(url) {
+        if (/\.(png|jpe?g|gif|webp|bmp|svg)(\?|#|$)/i.test(url)) return true;
+        if (/googleusercontent\.com|storage\.googleapis\.com/.test(url) &&
+            !/\.(js|css|json|xml|woff2?|ttf|otf|mp4|mp3|pdf|zip|csv)(\?|#|$)/i.test(url)) {
+            return true;
+        }
+        return false;
+    }
+
+    function guessBase64ImageMime(s) {
+        if (s.startsWith('iVBOR')) return 'image/png';
+        if (s.startsWith('/9j/')) return 'image/jpeg';
+        if (s.startsWith('R0lGOD')) return 'image/gif';
+        if (s.startsWith('UklGR')) return 'image/webp';
+        if (s.startsWith('PHN2Z')) return 'image/svg+xml';
+        if (s.startsWith('Qk')) return 'image/bmp';
+        return null;
+    }
+
+    function looksLikeImageData(s) {
+        if (typeof s !== 'string' || s.length < 12) return false;
+        if (/^data:image\//i.test(s)) return true;
+        if (/^https?:\/\//i.test(s) && isImageUrl(s)) return true;
+        if (s.length >= 500) {
+            const compact = s.replace(/\s+/g, '');
+            if (/^[A-Za-z0-9+/=]+$/.test(compact) && guessBase64ImageMime(compact)) return true;
+        }
+        return false;
+    }
+
+    function normalizeImageRef(raw) {
+        const trimmed = raw.trim();
+        if (/^data:image\//i.test(trimmed)) {
+            return { kind: 'data', src: trimmed };
+        }
+        const compact = trimmed.replace(/\s+/g, '');
+        if (compact.length >= 500 && /^[A-Za-z0-9+/=]+$/.test(compact)) {
+            const mime = guessBase64ImageMime(compact);
+            if (mime) return { kind: 'data', src: `data:${mime};base64,${compact}` };
+        }
+        if (/^https?:\/\//i.test(trimmed) && isImageUrl(trimmed)) {
+            return { kind: 'url', src: trimmed };
+        }
+        return null;
+    }
+
+    function extractImagesFromTurnXHR(turn) {
+        const out = [];
+        const seen = new Set();
+
+        (function scan(node, depth) {
+            if (depth > MAX_IMAGE_SCAN_DEPTH || out.length >= MAX_IMAGES_PER_TURN) return;
+            if (typeof node === 'string') {
+                const ref = normalizeImageRef(node);
+                if (ref && !seen.has(ref.src)) {
+                    seen.add(ref.src);
+                    out.push(ref);
+                }
+                return;
+            }
+            if (Array.isArray(node)) {
+                for (const child of node) scan(child, depth + 1);
+            } else if (node && typeof node === 'object') {
+                for (const key of Object.keys(node)) scan(node[key], depth + 1);
+            }
+        })(turn, 0);
+
+        return out;
+    }
+
+    function extractTextFromTurn(turn) {
+        let candidates = [];
+
+        function scan(item, d = 0) {
+            if (d > 3) return;
+            if (typeof item === 'string' && item.length > 1) {
+                if (!['user', 'model', 'function'].includes(item) && !looksLikeImageData(item)) candidates.push(item);
+            } else if (Array.isArray(item)) {
+                item.forEach(sub => scan(sub, d + 1));
+            }
+        }
+
+        scan(turn.slice(0, 3));
+        return candidates.sort((a, b) => b.length - a.length)[0] || "";
+    }
+
+    function isThinkingTurn(turn) {
+        return Array.isArray(turn) && turn.length > 19 && turn[19] === 1;
+    }
+
+    function isResponseTurn(turn) {
+        return Array.isArray(turn) && turn.length > 16 && turn[16] === 1;
+    }
+
+    function isCodeExecutionTurn(turn) {
+        return Array.isArray(turn) && turn.length > 10 &&
+            Array.isArray(turn[10]) && turn[10][0] === 1 && typeof turn[10][1] === 'string';
+    }
+
+    function isCodeResultTurn(turn) {
+        return Array.isArray(turn) && turn.length > 11 &&
+            Array.isArray(turn[11]) && turn[11][0] === 1 && typeof turn[11][1] === 'string';
+    }
+
+    function extractCodeFromTurn(turn) {
+        if (isCodeExecutionTurn(turn)) return turn[10][1];
+        return null;
+    }
+
+    function extractCodeResultFromTurn(turn) {
+        if (isCodeResultTurn(turn)) return turn[11][1];
+        return null;
+    }
+
+    //================================================================================
+    // AI STUDIO: XHR DATA -> NORMALIZED CONVERSATION
+    //================================================================================
+
+    function buildConversationFromXHR() {
+        if (!capturedChatData) return { error: 'No chat data captured yet.\nOpen or continue a conversation first, then try again (XHR mode).' };
+
+        try {
+            const root = capturedChatData[0];
+
+            let title = `AI_Studio_Export_${new Date().toISOString().slice(0, 10)}`;
+            if (Array.isArray(root[4]) && typeof root[4][0] === 'string') title = root[4][0];
+
+            const historyArray = findHistoryRecursive(root, 0, true);
+            if (!historyArray) {
+                return { error: 'Could not locate chat history in the XHR response.' };
+            }
+
+            const messages = [];
+            historyArray.filter(isTurn).forEach((turn, i) => {
+                const isUser = turn.includes('user');
+                const record = {
+                    index: i + 1,
+                    role: isUser ? 'user' : 'model',
+                    kind: isUser ? 'user' : 'response',
+                    text: '',
+                    thinking: '',
+                    code: '',
+                    codeResult: '',
+                    images: []
+                };
+                if (isUser) {
+                    record.text = extractTextFromTurn(turn);
+                    if (CONFIG.INCLUDE_IMAGES) record.images = extractImagesFromTurnXHR(turn);
+                } else {
+                    const thinking = isThinkingTurn(turn);
+                    const response = isResponseTurn(turn);
+                    const codeExec = isCodeExecutionTurn(turn);
+                    const codeResult = isCodeResultTurn(turn);
+                    record.text = extractTextFromTurn(turn);
+                    record.thinking = (thinking && !response) ? extractTextFromTurn(turn) : '';
+                    record.code = extractCodeFromTurn(turn) || '';
+                    record.codeResult = extractCodeResultFromTurn(turn) || '';
+                    record.kind = (thinking && !response) ? 'thinking'
+                        : (codeExec || codeResult) && !response ? 'code'
+                        : 'response';
+                    if (CONFIG.INCLUDE_IMAGES) record.images = extractImagesFromTurnXHR(turn);
+                }
+                messages.push(record);
+            });
+
+            const conv = emptyConversation();
+            conv.title = title;
+            conv.source = 'xhr';
+            conv.messages = messages;
+            conv.systemPrompt = getSystemInstructions();
+            return { conv };
+        } catch (e) {
+            return { error: `Parsing failed: ${e.message}` };
+        }
+    }
+
+    //================================================================================
+    // SYSTEM INSTRUCTIONS CAPTURE (Optimizer UI script — verbatim logic)
+    //================================================================================
+
+    function getSystemInstructions() {
+        if (!CONFIG.INCLUDE_SYSTEM_PROMPT) return '';
+        try {
+            if (!IS_AISTUDIO) {
+                // Generic fallback: most platforms don't expose system prompts in the DOM.
+                return '';
+            }
+            const panel = document.querySelector('ms-system-instructions-panel');
+            if (!panel) return '';
+
+            const textarea = panel.querySelector('textarea');
+            if (textarea) return textarea.value.trim();
+
+            const subtitleEl = panel.querySelector('.subtitle');
+            if (subtitleEl) {
+                const text = subtitleEl.textContent.trim();
+                const defaultPlaceholder = "Optional tone and style instructions for the model";
+                if (text && text.toLowerCase() !== defaultPlaceholder.toLowerCase()) {
+                    return text;
+                }
+            }
+            return '';
+        } catch (e) {
+            return '';
+        }
+    }
+
+    //================================================================================
+    // AI STUDIO: RAW-MODE TOGGLE + DOM EXTRACTION (base script, verbatim logic)
+    //================================================================================
+
+    function detectCurrentMode() {
+        const firstUserTurn = document.querySelector('ms-chat-turn .chat-turn-container.user');
+        if (firstUserTurn) {
+            const hasRawContainer = firstUserTurn.querySelector('ms-text-chunk .very-large-text-container');
+            const hasCmarkNode = firstUserTurn.querySelector('ms-text-chunk ms-cmark-node');
+
+            if (hasRawContainer && !hasCmarkNode) {
+                return 'raw';
+            }
+            if (hasCmarkNode && !hasRawContainer) {
+                return 'rendered';
+            }
+        }
+        return 'rendered';
+    }
+
+    async function toggleRawMode() {
+        log("Attempting to toggle Raw Mode silently...");
+
+        try {
+            const moreButton = document.querySelector('button[aria-label="View more actions"]');
+            if (!moreButton) {
+                log("Error: 'More actions' button not found.", 'error');
+                return false;
+            }
+
+            moreButton.click();
+
+            const menuItems = document.querySelectorAll('.cdk-overlay-container .mat-mdc-menu-content button[role="menuitem"]');
+            let rawModeClicked = false;
+
+            for (const item of menuItems) {
+                if (item.textContent.includes('Raw Mode')) {
+                    item.click();
+                    rawModeClicked = true;
+                    log("Raw Mode toggled silently.", 'success');
+                    break;
+                }
+            }
+
+            if (!rawModeClicked) {
+                document.body.click();
+                log("Error: 'Raw Mode' button not found in menu.", 'error');
+                return false;
+            }
+
+            await delay(RAW_MODE_RENDER_DELAY_MS);
+            return true;
+
+        } catch (error) {
+            log(`Error toggling Raw Mode: ${error.message}`, 'error');
+            return false;
+        }
+    }
+
+    function getScrollContainer() {
+        let scroller = document.querySelector('ms-autoscroll-container');
+        if (scroller) return scroller;
+
+        const chatTurnsContainer = document.querySelector('ms-chat-turn')?.parentElement;
+        if (chatTurnsContainer) {
+            let parent = chatTurnsContainer;
+            for (let i = 0; i < SCROLL_PARENT_SEARCH_DEPTH && parent; i++) {
+                if (parent.scrollHeight > parent.clientHeight + BOTTOM_DETECTION_TOLERANCE &&
+                    (window.getComputedStyle(parent).overflowY === 'auto' ||
+                     window.getComputedStyle(parent).overflowY === 'scroll')) {
+                    return parent;
+                }
+                parent = parent.parentElement;
+            }
+        }
+
+        return document.documentElement;
+    }
+
+    async function expandThinkingSections(modelDiv, turnIndex = 0) {
+        let expanded = false;
+
+        try {
+            const collapsedPanels = modelDiv.querySelectorAll('mat-expansion-panel[aria-expanded="false"]');
+            for (const panel of collapsedPanels) {
+                const headerText = panel.querySelector('.mat-expansion-panel-header-title')?.textContent?.toLowerCase() || '';
+                const buttonText = panel.querySelector('button[aria-expanded="false"]')?.textContent?.toLowerCase() || '';
+
+                if (headerText.includes('thought') || headerText.includes('thinking') ||
+                    buttonText.includes('thought') || buttonText.includes('thinking')) {
+                    const expandButton = panel.querySelector('button[aria-expanded="false"]');
+                    if (expandButton) {
+                        expandButton.click();
+                        expanded = true;
+                    }
+                }
+            }
+
+            const thoughtChunks = modelDiv.querySelectorAll('ms-thought-chunk');
+            for (const chunk of thoughtChunks) {
+                const showMoreButton = chunk.querySelector('button[aria-expanded="false"], button:not([aria-expanded])');
+                if (showMoreButton && showMoreButton.textContent?.toLowerCase().includes('more')) {
+                    showMoreButton.click();
+                    expanded = true;
+                }
+            }
+
+            if (expanded) {
+                await delay(THOUGHT_EXPAND_DELAY_MS);
+            }
+
+            return expanded;
+        } catch (error) {
+            log(`Error expanding thinking sections for turn ${turnIndex}: ${error.message}`, 'warn');
+            return false;
+        }
+    }
+
+    async function extractDOMDataIncremental() {
+        let newlyFoundCount = 0;
+        let dataUpdatedInExistingTurn = false;
+        const currentTurns = document.querySelectorAll('ms-chat-turn');
+
+        for (const [index, turn] of currentTurns.entries()) {
+            const turnKey = turn;
+            const turnContainer = turn.querySelector('.chat-turn-container.user, .chat-turn-container.model');
+            if (!turnContainer) continue;
+
+            let isNewTurn = !collectedDOMData.has(turnKey);
+            let extractedInfo = collectedDOMData.get(turnKey) || {
+                type: 'unknown',
+                userText: null,
+                thoughtText: null,
+                responseText: null,
+                codeText: null,
+                codeResultText: null
+            };
+
+            if (isNewTurn) {
+                collectedDOMData.set(turnKey, extractedInfo);
+                newlyFoundCount++;
+            }
+
+            let dataWasUpdatedThisTime = false;
+
+            if (turnContainer.classList.contains('user')) {
+                if (extractedInfo.type === 'unknown') extractedInfo.type = 'user';
+                if (!extractedInfo.userText) {
+                    const rawContainer = turn.querySelector('ms-text-chunk .very-large-text-container');
+                    if (rawContainer) {
+                        extractedInfo.userText = rawContainer.textContent.trim();
+                        dataWasUpdatedThisTime = true;
+                    }
+                }
+            } else if (turnContainer.classList.contains('model')) {
+                if (extractedInfo.type === 'unknown') extractedInfo.type = 'model';
+
+                await expandThinkingSections(turn, index);
+
+                if (!extractedInfo.thoughtText) {
+                    const rawThought = turn.querySelector('ms-thought-chunk .very-large-text-container');
+                    if (rawThought) {
+                        const thoughtText = rawThought.textContent.trim();
+                        if (thoughtText && thoughtText.length >= THOUGHT_MIN_LENGTH) {
+                            extractedInfo.thoughtText = thoughtText;
+                            dataWasUpdatedThisTime = true;
+                        }
+                    }
+                }
+
+                if (!extractedInfo.codeText) {
+                    const codeChunk = turn.querySelector('ms-code-execution-chunk pre, .code-execution pre, .executable-code pre');
+                    if (codeChunk) {
+                        extractedInfo.codeText = codeChunk.textContent.trim();
+                        dataWasUpdatedThisTime = true;
+                    }
+                }
+
+                if (!extractedInfo.codeResultText) {
+                    const resultChunk = turn.querySelector('ms-code-execution-result pre, .code-execution-result pre, .execution-result pre');
+                    if (resultChunk) {
+                        extractedInfo.codeResultText = resultChunk.textContent.trim();
+                        dataWasUpdatedThisTime = true;
+                    }
+                }
+
+                if (!extractedInfo.responseText) {
+                    const responseChunks = Array.from(turn.querySelectorAll('.turn-content > ms-prompt-chunk'));
+                    const responseTexts = responseChunks
+                        .filter(chunk => !chunk.querySelector('ms-thought-chunk'))
+                        .map(chunk => {
+                            const rawContainer = chunk.querySelector('ms-text-chunk .very-large-text-container');
+                            if (rawContainer) {
+                                return rawContainer.textContent.trim();
+                            }
+                            // Rendered mode: convert HTML to Markdown (Optimizer UI engine)
+                            return htmlToMarkdown(chunk).replace(/\n{3,}/g, '\n\n').trim() || chunk.innerText.trim();
+                        })
+                        .filter(text => text);
+
+                    if (responseTexts.length > 0) {
+                        extractedInfo.responseText = responseTexts.join('\n\n');
+                        dataWasUpdatedThisTime = true;
+                    } else if (!extractedInfo.thoughtText) {
+                        const turnContent = turn.querySelector('.turn-content');
+                        if (turnContent) {
+                            extractedInfo.responseText = turnContent.innerText.trim();
+                            dataWasUpdatedThisTime = true;
+                        }
+                    }
+                }
+
+                if (dataWasUpdatedThisTime) {
+                    if (extractedInfo.codeText && !extractedInfo.responseText && !extractedInfo.thoughtText) {
+                        extractedInfo.type = 'model_code';
+                    } else if (extractedInfo.codeResultText && !extractedInfo.responseText && !extractedInfo.thoughtText && !extractedInfo.codeText) {
+                        extractedInfo.type = 'model_code_result';
+                    } else if (extractedInfo.thoughtText && extractedInfo.responseText) {
+                        extractedInfo.type = 'model_thought_reply';
+                    } else if (extractedInfo.responseText) {
+                        extractedInfo.type = 'model_reply';
+                    } else if (extractedInfo.thoughtText) {
+                        extractedInfo.type = 'model_thought';
+                    }
+                }
+            }
+
+            if (dataWasUpdatedThisTime) {
+                collectedDOMData.set(turnKey, extractedInfo);
+                dataUpdatedInExistingTurn = true;
+            }
+        }
+
+        return newlyFoundCount > 0 || dataUpdatedInExistingTurn;
+    }
+
+    //================================================================================
+    // AI STUDIO DOM ENGINE (continued) — image collection, auto-scroll, payload
+    //================================================================================
+
+    function collectImagesFromTurnNode(turnNode) {
+        const found = [];
+        const seen = new Set();
+
+        turnNode.querySelectorAll('img').forEach((img) => {
+            const src = img.getAttribute('src') || img.src || '';
+            if (!src || seen.has(src)) return;
+            if (/favicon|avatar|profile[_-]?photo|\bicon\b|logo|spinner|loading/i.test(src)) return;
+
+            const w = img.naturalWidth || img.clientWidth || 0;
+            const h = img.naturalHeight || img.clientHeight || 0;
+            if (w > 0 && h > 0 && (w < 24 || h < 24)) return; // skip tiny UI glyphs
+
+            const isInline = /^(data:image\/|blob:)/i.test(src);
+            if (!isInline && !looksLikeImageData(src)) return;
+
+            seen.add(src);
+            found.push({ src });
+        });
+
+        return found;
+    }
+
+    function collectDOMImagesFor(turnNode) {
+        if (!turnNode) return;
+        const found = collectImagesFromTurnNode(turnNode);
+        if (!found.length) return;
+        const existing = collectedDOMImages.get(turnNode) || [];
+        const seen = new Set(existing.map(i => i.src));
+        const merged = existing.slice();
+        for (const img of found) {
+            if (!seen.has(img.src)) {
+                merged.push(img);
+                seen.add(img.src);
+            }
+        }
+        collectedDOMImages.set(turnNode, merged);
+    }
+
+    function collectAllVisibleDOMImages() {
+        try {
+            let count = 0;
+            document.querySelectorAll('ms-chat-turn').forEach(collectDOMImagesFor);
+            collectedDOMImages.forEach(list => { count += list.length; });
+            log(`Image collection pass: ${count} image(s) recorded.`, 'info');
+        } catch (error) {
+            log(`Image collection failed: ${error.message}`, 'warn');
+        }
+    }
+
+    async function preloadHistory(scroller) {
+        log("Preloading history by scrolling to top...");
+        let lastHeight = 0;
+        const isWindowScroller = (scroller === document.documentElement || scroller === document.body);
+        const getScrollHeight = () => isWindowScroller ? document.documentElement.scrollHeight : scroller.scrollHeight;
+
+        for (let i = 0; i < 5; i++) {
+            if (isWindowScroller) { window.scrollTo({ top: 0, behavior: 'instant' }); }
+            else { scroller.scrollTo({ top: 0, behavior: 'instant' }); }
+
+            await delay(UPWARD_SCROLL_DELAY_MS);
+
+            const newHeight = getScrollHeight();
+            if (newHeight <= lastHeight + MIN_SCROLL_DISTANCE_THRESHOLD) {
+                log(`History preloading stable at height: ${newHeight}px`);
+                break;
+            }
+            lastHeight = newHeight;
+        }
+    }
+
+    async function autoScrollAndCapture() {
+        log("Starting auto-scroll...");
+        isScrolling = true;
+        collectedDOMData.clear();
+        scrollCount = 0;
+
+        const scroller = getScrollContainer();
+        const isWindowScroller = (scroller === document.documentElement || scroller === document.body);
+
+        if (isWindowScroller) { window.scrollBy(0, -10); }
+        else { scroller.scrollTop -= 10; }
+        await delay(100);
+
+        await preloadHistory(scroller);
+
+        let reachedEnd = false;
+        const scrollIncrement = SCROLL_INCREMENT_INITIAL;
+
+        await extractDOMDataIncremental();
+        log(`Initial collection: ${collectedDOMData.size} messages`);
+
+        while (scrollCount < MAX_SCROLL_ATTEMPTS && !reachedEnd && isScrolling) {
+            if (abortController && abortController.signal.aborted) {
+                log('Scroll aborted by user.', 'warn');
+                isScrolling = false;
+                break;
+            }
+
+            const currentTop = scroller.scrollTop;
+            const clientHeight = scroller.clientHeight;
+            const scrollHeight = scroller.scrollHeight;
+
+            if (scrollCount > 0 && currentTop + clientHeight >= scrollHeight - BOTTOM_DETECTION_TOLERANCE) {
+                log("Reached bottom of conversation", 'success');
+                reachedEnd = true;
+                break;
+            }
+
+            let intendedScrollTarget = currentTop + scrollIncrement;
+            const maxPossibleScrollTop = scrollHeight - clientHeight;
+            if (intendedScrollTarget > maxPossibleScrollTop) {
+                intendedScrollTarget = maxPossibleScrollTop;
+            }
+
+            scroller.scrollTop = intendedScrollTarget;
+            scrollCount++;
+
+            await delay(SCROLL_DELAY_MS);
+
+            const effectiveScrollTop = scroller.scrollTop;
+            const actualScrolledDistance = effectiveScrollTop - currentTop;
+
+            if (actualScrolledDistance < MIN_SCROLL_DISTANCE_THRESHOLD && scrollCount > 1) {
+                log("Scroll effectively stopped, assuming end of conversation", 'success');
+                reachedEnd = true;
+                break;
+            }
+
+            await extractDOMDataIncremental();
+
+            if (scrollCount % 20 === 0) {
+                updateDOMProgressTooltip();
+            }
+        }
+
+        if (scrollCount >= MAX_SCROLL_ATTEMPTS) {
+            log(`Reached maximum scroll attempts limit (${MAX_SCROLL_ATTEMPTS}).`, 'warn');
+        }
+
+        log("Performing final collection passes...");
+
+        scroller.scrollTop = 0;
+        await delay(FINAL_COLLECTION_DELAY_MS);
+        await extractDOMDataIncremental();
+
+        scroller.scrollTop = scroller.scrollHeight / 2;
+        await delay(FINAL_COLLECTION_DELAY_MS);
+        await extractDOMDataIncremental();
+
+        scroller.scrollTop = scroller.scrollHeight;
+        await delay(FINAL_COLLECTION_DELAY_MS);
+        await extractDOMDataIncremental();
+
+        log(`Final data collection complete. Total records: ${collectedDOMData.size}`, 'success');
+        isScrolling = false;
+        return !abortController?.signal.aborted;
+    }
+
+    function updateDOMProgressTooltip() {
+        if (tooltipElement && downloadButton) {
+            tooltipElement.textContent = `Extracting conversation...\nFound: ${collectedDOMData.size} messages\nClick to abort`;
+        }
+        // v2.2: show the live count on the button badge while extracting
+        const badge = downloadButton && downloadButton.querySelector('.powerllm-fab-badge');
+        if (badge && collectedDOMData.size > 0) {
+            badge.textContent = String(collectedDOMData.size);
+        }
+    }
+
+    //================================================================================
+    // AI STUDIO: DOM DATA -> NORMALIZED CONVERSATION
+    //================================================================================
+
+    function buildConversationFromDOM() {
+        if (collectedDOMData.size === 0) {
+            return { error: 'No DOM data collected yet.\nRun a DOM export first (left-click the download button).' };
+        }
+
+        const sortedData = [];
+        document.querySelectorAll('ms-chat-turn').forEach(turnNode => {
+            if (collectedDOMData.has(turnNode)) {
+                sortedData.push({ node: turnNode, data: collectedDOMData.get(turnNode) });
+            }
+        });
+
+        if (sortedData.length === 0) {
+            return { error: 'Collected DOM data no longer matches the page.\nRe-run a DOM extraction.' };
+        }
+
+        const conv = emptyConversation();
+        conv.source = 'dom';
+        conv.title = getAistudioPageTitle();
+        conv.systemPrompt = getSystemInstructions();
+
+        conv.messages = sortedData.map((item, i) => {
+            const d = item.data;
+            const images = (CONFIG.INCLUDE_IMAGES && item.node) ? (collectedDOMImages.get(item.node) || []).map(img => ({ kind: 'url', src: img.src })) : [];
+            const record = {
+                index: i + 1,
+                role: d.type === 'user' ? 'user' : 'model',
+                kind: 'user',
+                text: d.userText || d.responseText || '',
+                thinking: d.thoughtText || '',
+                code: d.codeText || '',
+                codeResult: d.codeResultText || '',
+                images
+            };
+            if (d.type === 'user') {
+                record.kind = 'user';
+            } else if (d.type === 'model_thought') {
+                record.kind = 'thinking';
+            } else if (d.type === 'model_code' || d.type === 'model_code_result') {
+                record.kind = 'code';
+            } else {
+                record.kind = 'response';
+            }
+            return record;
+        });
+
+        return { conv };
+    }
+
+    function getAistudioPageTitle() {
+        const titleElement = document.querySelector('ms-playground-toolbar .page-title h1.mode-title, ms-toolbar .page-title h1.mode-title, .page-title h1, h1.mode-title');
+        if (titleElement && titleElement.textContent.trim()) {
+            return titleElement.textContent.trim();
+        }
+        return `AI_Studio_Export_${new Date().toISOString().slice(0, 10)}`;
+    }
+
+    //================================================================================
+    // AI STUDIO: DOM EXTRACTION ORCHESTRATION (raw mode toggle + images)
+    //================================================================================
+
+    async function extractAistudioDOM() {
+        abortController = new AbortController();
+
+        const originalMode = detectCurrentMode();
+        let modeWasToggled = false;
+
+        try {
+            // Disable turbo virtualization while extracting so all turns exist in DOM.
+            // v2.2: also set `suspended` so the MutationObserver cannot re-prune
+            // turns in the middle of the scroll — that race was dropping old chats
+            // from exports when Turbo was on.
+            const turboWasEnabled = Turbo.enabled;
+            Turbo.suspended = true;
+            if (turboWasEnabled) Turbo.restoreFullDOM();
+
+            collectAllVisibleDOMImages();
+
+            if (originalMode !== 'raw') {
+                modeWasToggled = await toggleRawMode();
+                if (!modeWasToggled) {
+                    log("Failed to switch to Raw Mode, continuing anyway...", 'warn');
+                }
+            }
+
+            if (abortController.signal.aborted) throw new Error("Aborted");
+
+            const scrollSuccess = await autoScrollAndCapture();
+
+            if (abortController.signal.aborted) {
+                log('Extraction aborted by user. Discarding data.', 'warn');
+                throw new Error("Aborted");
+            }
+            if (!scrollSuccess) {
+                throw new Error("Scroll extraction failed.");
+            }
+
+            if (modeWasToggled) {
+                await toggleRawMode();
+                modeWasToggled = false;
+            }
+
+            collectAllVisibleDOMImages();
+
+            const built = buildConversationFromDOM();
+            if (built.error) throw new Error(built.error);
+
+            if (turboWasEnabled) {
+                Turbo.suspended = false;
+                Turbo.optimizeDOM();
+            }
+            return built;
+        } catch (error) {
+            if (modeWasToggled) {
+                await toggleRawMode();
+            }
+            Turbo.suspended = false;
+            Turbo.optimizeDOM();
+            throw error;
+        }
+    }
+
+    //================================================================================
+    // TURBO VIRTUALIZATION (Optimizer UI script — lag reducer for long chats)
+    //================================================================================
+
+    const Turbo = {
+        enabled: CONFIG.TURBO_ENABLED && IS_AISTUDIO,
+        suspended: false,   // v2.2: true while an export walks the DOM (no pruning races)
+        BASE_MAX_VISIBLE: CONFIG.TURBO_MAX_VISIBLE || 35,
+        MAX_VISIBLE: CONFIG.TURBO_MAX_VISIBLE || 35,
+        MAX_CACHE: 50,
+        hiddenMessages: [],
+        detachedMessages: [],
+        chatContainerRef: null,
+
+        getMessages() {
+            return Array.from(document.querySelectorAll('ms-chat-turn'));
+        },
+
+        optimizeDOM() {
+            if (!this.enabled || this.suspended || !IS_AISTUDIO) return;
+
+            const messages = this.getMessages();
+
+            if (messages.length <= this.MAX_VISIBLE) {
+                messages.forEach(el => { if (el.style.display === 'none') el.style.display = ''; });
+                this.hiddenMessages = [];
+                return;
+            }
+
+            const toHide = messages.length - this.MAX_VISIBLE;
+            this.hiddenMessages = [];
+
+            messages.forEach((el, index) => {
+                if (index < toHide) {
+                    if (el.style.display !== 'none') el.style.display = 'none';
+                    this.hiddenMessages.push(el);
+                } else {
+                    if (el.style.display === 'none') el.style.display = '';
+                }
+            });
+
+            if (this.hiddenMessages.length > this.MAX_CACHE) {
+                const excess = this.hiddenMessages.length - this.MAX_CACHE;
+                const toPurge = this.hiddenMessages.slice(0, excess);
+                toPurge.forEach(el => {
+                    if (!this.chatContainerRef && el.parentNode) this.chatContainerRef = el.parentNode;
+                    el.remove();
+                    this.detachedMessages.push(el);
+                });
+                this.hiddenMessages = this.hiddenMessages.slice(excess);
+            }
+            updateTurboRestoreChip();
+        },
+
+        restoreFullDOM() {
+            const currentMessages = this.getMessages();
+            const referenceNode = currentMessages.length > 0 ? currentMessages[0] : null;
+            const container = referenceNode ? referenceNode.parentNode : this.chatContainerRef;
+
+            if (this.detachedMessages.length > 0 && container) {
+                this.detachedMessages.forEach(el => {
+                    if (referenceNode) container.insertBefore(el, referenceNode);
+                    else container.appendChild(el);
+                });
+                this.detachedMessages = [];
+            }
+            this.getMessages().forEach(el => el.style.display = '');
+            this.hiddenMessages = [];
+            updateTurboRestoreChip();
+        },
+
+        updateRestoreBtnLabel() {
+            const total = this.hiddenMessages.length + this.detachedMessages.length;
+            updateTurboRestoreChip();
+            if (typeof TurboUI !== 'undefined' && TurboUI.restoreBtn) {
+                TurboUI.restoreBtn.textContent = `⬆ Restore (${total} buffered)`;
+            }
+        },
+
+        attachObserver() {
+            if (!IS_AISTUDIO) return;
+            const observer = new MutationObserver(debounce(() => this.optimizeDOM(), 250));
+            observer.observe(document.body, { childList: true, subtree: true });
+            setTimeout(() => this.optimizeDOM(), 2000);
+        }
+    };
+
+    // Optimizer UI script: collapse all open code blocks (keeps DOM light)
+    let turboAutoCollapse = true;
+    function collapseAllCode() {
+        const openBtns = document.querySelectorAll('ms-code-block button[data-test-id="expand-icon-button"] span');
+        let c = 0;
+        openBtns.forEach(span => {
+            if (span.textContent.trim() === 'expand_less') {
+                const b = span.closest('button');
+                if (b) { b.click(); c++; }
+            }
+        });
+        return c;
+    }
+
+    //================================================================================
+    // GENERIC DOM ENGINE — platform adapters (AfterChat / piknockyou exporter style:
+    // per-site selectors + fallback chain). Produces the same normalized model.
+    //================================================================================
+
+    const SITE_ADAPTERS = {
+        chatgpt: {
+            turnSelector: '[data-testid*="conversation-turn"], article[data-testid]',
+            userTurn: '[data-message-author-role="user"]',
+            modelTurn: '[data-message-author-role="assistant"]',
+            textSelector: '.markdown, .message-content, .markdown-container',
+            titleFrom: 'title'
+        },
+        claude: {
+            turnSelector: '[data-testid="user-message"], .font-claude-message, .font-claude',
+            userTurn: '[data-testid="user-message"]',
+            modelTurn: '.font-claude-message, .font-claude',
+            textSelector: '[data-message-content="true"], .font-claude-message',
+            titleFrom: 'title'
+        },
+        gemini: {
+            turnSelector: '.query-content, .model-response-text, [data-message-content="true"]',
+            userTurn: '.query-content',
+            modelTurn: '.model-response-text',
+            textSelector: '.query-text, .markdown, .response-container-content',
+            titleFrom: 'title'
+        },
+        grok: {
+            turnSelector: '[data-message-id], .message-bubble',
+            userTurn: '.message-bubble.message-user, [class*="user"]',
+            modelTurn: '.message-bubble.message-assistant, [class*="assistant"]',
+            textSelector: '.message-content, .markdown-body',
+            titleFrom: 'title'
+        },
+        deepseek: {
+            turnSelector: '._7 _.message-row, .chat-message-item, [class*="message"]',
+            userTurn: '.chat-message-item.user, [class*="user"]',
+            modelTurn: '.chat-message-item.assistant, [class*="assistant"]',
+            textSelector: '.markdown-body, .message-content',
+            titleFrom: 'title'
+        },
+        qwen: {
+            turnSelector: '[class*="message-item"], [class*="chat-message"]',
+            userTurn: '[class*="message-item"][class*="user"]',
+            modelTurn: '[class*="message-item"][class*="assistant"], [class*="message-item"][class*="ai"]',
+            textSelector: '[class*="message-content"], .markdown-body',
+            titleFrom: 'title'
+        },
+        zai: { // GLM / Z.ai — verified live 2026-12: turns are div#message-<uuid> ("-start"
+              // anchor divs excluded); user turns carry .user-message; content roots are
+              // .chat-user / .chat-assistant (.markdown-prose); scroller .chat-messages-dock-fade
+            turnSelector: '[id^="message-"]:not([id$="-start"])',
+            userTurn: '[id^="message-"].user-message',
+            modelTurn: '[id^="message-"]:not([id$="-start"]):not(.user-message)',
+            textSelector: '.chat-user, .chat-assistant',
+            titleFrom: 'title'
+        },
+        chatglm: { // chatglm.cn shares the Zhipu codebase family — try the Z.ai pattern first
+            turnSelector: '[id^="message-"]:not([id$="-start"]), [class*="message-item"], .chat-message-item',
+            userTurn: '[id^="message-"].user-message, [class*="message-item"][class*="user"], .user-message',
+            modelTurn: '[id^="message-"]:not(.user-message):not([id$="-start"]), [class*="message-item"][class*="assistant"], .ai-message',
+            textSelector: '.chat-user, .chat-assistant, [class*="message-content"], .markdown-body, .answer',
+            titleFrom: 'title'
+        },
+        kimi: {
+            turnSelector: '[class*="chat-item"], [class*="message-item"]',
+            userTurn: '[class*="chat-item"][class*="user"], [class*="message-item"][class*="user"]',
+            modelTurn: '[class*="chat-item"][class*="assistant"], [class*="message-item"][class*="assistant"]',
+            textSelector: '.markdown-body, [class*="message-content"]',
+            titleFrom: 'title'
+        },
+        poe: {
+            turnSelector: '[class*="message"], .chat-message',
+            userTurn: '.message-pybot-human, [class*="human"]',
+            modelTurn: '[class*="message"][class*="bot"], [class*="PoeMessage"]',
+            textSelector: '[class*="message-content"], .markdown-body',
+            titleFrom: 'title'
+        },
+        mistral: {
+            turnSelector: '[class*="message"], [class*="chat-message"]',
+            userTurn: '[class*="message"][class*="user"], [class*="message"][class*="from-user"]',
+            modelTurn: '[class*="message"][class*="assistant"], [class*="message"][class*="bot"]',
+            textSelector: '[class*="message-content"], .markdown-body',
+            titleFrom: 'title'
+        },
+        copilot: {
+            turnSelector: '[class*="message"], [data-content="ai-message"], [data-content="user-message"]',
+            userTurn: '[data-content="user-message"], [class*="user"]',
+            modelTurn: '[data-content="ai-message"], [class*="ai"], [class*="assistant"]',
+            textSelector: '[class*="message-content"], .markdown, [class*="base"]',
+            titleFrom: 'title'
+        },
+        pplx: {
+            turnSelector: '[class*="message"], [data-testid="query"]',
+            userTurn: '[data-testid="query"], [class*="user"]',
+            modelTurn: '[class*="answer"], [class*="assistant"], [class*="response"]',
+            textSelector: '[class*="message-content"], .prose, .markdown',
+            titleFrom: 'title'
+        },
+        venice: {
+            // v2.4.1 live-verified 2026-12-18 on venice.ai classic chat (chakra UI):
+            // turns live under .chat-messages-content with data-message-id attrs;
+            // user turns keep data-testid="user-message"; assistant turns render
+            // markdown in .chat-assistant (agentic chat uses .chakra-card shells).
+            turnSelector: '.chat-messages-content [data-message-id], [data-testid="user-message"], .chakra-card, [data-testid="assistant-message"]',
+            userTurn: '[data-testid="user-message"]',
+            modelTurn: '.chat-assistant, [data-testid="assistant-message"], [class*="assistant"]',
+            textSelector: '[data-message-content="true"], .chat-user, .chat-assistant, .markdown-body',
+            titleFrom: 'title'
+        },
+        duck: {
+            turnSelector: '[class*="message"], .chat__msg',
+            userTurn: '[class*="user"], .chat__msg--user',
+            modelTurn: '[class*="bot"], [class*="assistant"], .chat__msg--bot',
+            textSelector: '.chat__msg-text, [class*="message-content"], .markdown',
+            titleFrom: 'title'
+        },
+        venice: {
+            turnSelector: '[class*="message"], [class*="chat-item"]',
+            userTurn: '[class*="user"], [class*="human"]',
+            modelTurn: '[class*="assistant"], [class*="bot"]',
+            textSelector: '[class*="message-content"], .markdown-body, [class*="bubble"]',
+            titleFrom: 'title'
+        },
+        notrack: {
+            turnSelector: '[class*="message"], [class*="chat-item"], [class*="bubble"]',
+            userTurn: '[class*="user"], [class*="human"], [class*="self"]',
+            modelTurn: '[class*="assistant"], [class*="bot"], [class*="ai"]',
+            textSelector: '[class*="message-content"], .markdown-body, [class*="bubble"]',
+            titleFrom: 'title'
+        },
+        metaai: {
+            turnSelector: '[role="article"], [class*="msg"], [class*="message"]',
+            userTurn: '[role="article"][class*="user"], [class*="msg"][class*="user"], [class*="outgoing"]',
+            modelTurn: '[role="article"][class*="ai"], [class*="msg"][class*="ai"], [class*="incoming"]',
+            textSelector: '[class*="msg"] [class*="text"], .markdown-body, [class*="message-content"]',
+            titleFrom: 'title'
+        },
+        manus: {
+            turnSelector: '[class*="message"], [class*="bubble"], [class*="chat-item"]',
+            userTurn: '[class*="user"], [class*="human"], [class*="client"]',
+            modelTurn: '[class*="assistant"], [class*="bot"], [class*="agent"]',
+            textSelector: '[class*="message-content"], .markdown-body, [class*="bubble"]',
+            titleFrom: 'title'
+        },
+        lmarena: {
+            turnSelector: '[class*="message"], [class*="turn"], [class*="chat"]',
+            userTurn: '[class*="user"], [class*="human"]',
+            modelTurn: '[class*="assistant"], [class*="model"], [class*="bot"]',
+            textSelector: '[class*="message-content"], .markdown-body, .prose',
+            titleFrom: 'title'
+        },
+        orbio: {
+            turnSelector: '[class*="message"], [class*="bubble"]',
+            userTurn: '[class*="user"], [class*="human"]',
+            modelTurn: '[class*="assistant"], [class*="bot"]',
+            textSelector: '[class*="message-content"], .markdown-body, [class*="bubble"]',
+            titleFrom: 'title'
+        },
+        genspark: {
+            turnSelector: '[class*="message"], [class*="chat-item"], [class*="conversation-item"]',
+            userTurn: '[class*="user"], [class*="human"]',
+            modelTurn: '[class*="assistant"], [class*="agent"], [class*="bot"]',
+            textSelector: '[class*="message-content"], .markdown-body',
+            titleFrom: 'title'
+        },
+        storm: {
+            turnSelector: '[class*="message"], [class*="chat-item"], article',
+            userTurn: '[class*="user"], [class*="human"]',
+            modelTurn: '[class*="assistant"], [class*="bot"], article',
+            textSelector: '[class*="message-content"], .markdown-body, .prose, article',
+            titleFrom: 'title'
+        },
+        notebooklm: {
+            turnSelector: '.chat-query-text, .model-response-text, user-query, model-response',
+            userTurn: '.chat-query-text, user-query, .query-text',
+            modelTurn: '.model-response-text, model-response, .response-text',
+            textSelector: '.query-text, .markdown, .response-container-content',
+            titleFrom: 'title'
+        },
+        gamma: {
+            // Gamma published/view pages: cards are slides (deck extractor in 18
+            // handles these; adapter exists as DOM fallback)
+            turnSelector: '[class*="card"], [data-testid*="card"], main [class*="page"]',
+            userTurn: '[class*="prompt"]',
+            modelTurn: '[class*="card"], main',
+            textSelector: 'h1, h2, h3, p, li',
+            titleFrom: 'title'
+        },
+        // v2.6 DOM adapters (sources: AI Conversation Navigator selector table,
+        // inkpour fixtures, AfterChat adapter notes)
+        huggingchat: {
+            turnSelector: '[data-message-id]',
+            userTurn: '[data-message-type="user"], [data-message-role="user"]',
+            modelTurn: '[data-message-role="assistant"], [data-message-type="assistant"]',
+            textSelector: 'div.prose, .markdown-body, p',
+            titleFrom: 'title'
+        },
+        kagi: {
+            turnSelector: '.msg, .message, .thread',
+            userTurn: '.msg.user, [class*="user"]',
+            modelTurn: '.msg.assistant, [class*="assistant"]',
+            textSelector: '.markdown, .message-body',
+            titleFrom: 'title'
+        },
+        characterai: {
+            turnSelector: '[class*="msg"], [class*="message"]',
+            userTurn: '[class*="user-msg"], .user-msg, [class*="user"]',
+            modelTurn: '[class*="bot-msg"], .bot-msg, [class*="char"]',
+            textSelector: '[class*="msg-content"], .markdown, p',
+            titleFrom: 'title'
+        },
+        stepfun: {
+            turnSelector: '[class*="chat-response-message"], [class*="message"]',
+            userTurn: '[class*="chat-request-message"], [class*="user"]',
+            modelTurn: '[class*="chat-response-message"], [class*="assistant"]',
+            textSelector: '.markdown-body, [class*="message-content"]',
+            titleFrom: 'title'
+        },
+        sakana: {
+            turnSelector: '[class*="message"], [class*="msg"]',
+            userTurn: '[class*="user"], [class*="human"]',
+            modelTurn: '[class*="assistant"], [class*="model"]',
+            textSelector: '.markdown, [class*="message-content"]',
+            titleFrom: 'title'
+        },
+        gaim: {
+            turnSelector: '[data-message-id], [class*="message"]',
+            userTurn: '[data-message-role="user"], [class*="user"]',
+            modelTurn: '[data-message-role="assistant"], [class*="assistant"]',
+            textSelector: '[class*="message-content"], .markdown-body',
+            titleFrom: 'title'
+        },
+        pi: {
+            turnSelector: '.conversation > div, [data-role]',
+            userTurn: '[data-role="human"]',
+            modelTurn: '[data-role="pi"]',
+            textSelector: 'p, [class*="message"]',
+            titleFrom: 'title'
+        },
+        generic: {
+            turnSelector: '[class*="message"], [class*="chat-item"], [class*="conversation-item"]',
+            userTurn: '[class*="user"], [class*="human"]',
+            modelTurn: '[class*="assistant"], [class*="bot"], [class*="model"]',
+            textSelector: '[class*="message-content"], .markdown-body, [class*="bubble"]',
+            titleFrom: 'title'
+        }
+    };
+
+    function getAdapter() {
+        return SITE_ADAPTERS[PLATFORM.id] || SITE_ADAPTERS.generic;
+    }
+
+    //================================================================================
+    // GENERIC EXTRACTION PIPELINE
+    //================================================================================
+
+    const GENERIC_SCROLL_STEP = Math.max(500, 600);
+    const GENERIC_SCROLL_WAIT_MS = 150;
+
+    function findGenericScroller() {
+        const chatTurn = document.querySelector('ms-chat-turn, [data-message-author-role], .query-content, .message-bubble, [class*="message-item"], [id^="message-"]:not([id$="-start"])');
+        if (chatTurn) {
+            let parent = chatTurn.parentElement;
+            while (parent && parent !== document.body) {
+                const style = window.getComputedStyle(parent);
+                if (style.overflowY === 'auto' || style.overflowY === 'scroll') return parent;
+                parent = parent.parentElement;
+            }
+        }
+        return document.documentElement;
+    }
+
+    // Find the scroll container and scroll to top to load older messages
+    // (RevivalStack Gemini auto-scroll + image-embed exporter stitched passes).
+    async function genericScrollToTop(scroller) {
+        let lastUp = -1;
+        while (scroller.scrollTop > 0 && scroller.scrollTop !== lastUp) {
+            lastUp = scroller.scrollTop;
+            scroller.scrollTop -= 2000;
+            await delay(50);
+        }
+        scroller.scrollTop = 0;
+        await delay(500);
+    }
+
+    async function genericAutoScrollToBottom(scroller) {
+        let lastScroll = -1;
+        let maxScroll = scroller.scrollHeight - scroller.clientHeight;
+        const scrollStep = Math.max(500, scroller.clientHeight * 0.85);
+        let i = 0;
+        while (scroller.scrollTop <= maxScroll && i < 1000) {
+            i++;
+            maxScroll = scroller.scrollHeight - scroller.clientHeight;
+            if (scroller.scrollTop === lastScroll && scroller.scrollTop > 0) {
+                await delay(300);
+                maxScroll = scroller.scrollHeight - scroller.clientHeight;
+                if (scroller.scrollTop >= maxScroll) break;
+            }
+            lastScroll = scroller.scrollTop;
+            scroller.scrollTop += scrollStep;
+            await delay(GENERIC_SCROLL_WAIT_MS);
+        }
+    }
+
+    function detectGenericTurns(adapter) {
+        let turns = [];
+        try { turns = Array.from(document.querySelectorAll(adapter.turnSelector)); } catch (e) { /* ignore */ }
+
+        // v2.2.1: strip container matches (an element that contains other matched
+        // turns is a wrapper, not a turn — e.g. a chat dock with "message" in its
+        // class). Otherwise the export gains phantom duplicate turns.
+        if (turns.length > 1) {
+            turns = turns.filter(el => !turns.some(o => o !== el && el.contains(o)));
+        }
+
+        if (turns.length === 0) {
+            // fallback: any element containing a user/assistant marker
+            const userEls = document.querySelectorAll(adapter.userTurn);
+            const modelEls = document.querySelectorAll(adapter.modelTurn);
+            const all = [...userEls, ...modelEls];
+            turns = all.sort((a, b) => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) ? -1 : 1);
+        }
+        return turns;
+    }
+
+    function roleForGenericTurn(el, adapter) {
+        try {
+            if (el.matches(adapter.userTurn)) return 'user';
+            if (el.matches(adapter.modelTurn)) return 'model';
+            if (el.querySelector(adapter.userTurn)) return 'user';
+            if (el.querySelector(adapter.modelTurn)) return 'model';
+            if (el.matches('[data-message-author-role="user"], [data-turn-role="User"], [class*="user"]')) return 'user';
+            if (el.matches('[data-message-author-role="assistant"], [data-turn-role="Model"], [class*="assistant"]')) return 'model';
+        } catch (e) { /* ignore */ }
+        return null;
+    }
+
+    function extractTextFromGenericTurn(el, adapter) {
+        try {
+            const container = el.querySelector(adapter.textSelector);
+            if (container) {
+                const __fnDefs = collectFootnotes(container);
+                const md = (htmlToMarkdown(container).replace(/\n{3,}/g, '\n\n').trim() + (__fnDefs.length ? '\n\n' + __fnDefs.join('\n') : ''));
+                if (md) return md;
+            }
+            const direct = htmlToMarkdown(el).replace(/\n{3,}/g, '\n\n').trim();
+            if (direct) return direct;
+        } catch (e) { /* ignore */ }
+        return (el.innerText || el.textContent || '').trim();
+    }
+
+    function extractImagesFromGenericTurn(el) {
+        const out = [];
+        const seen = new Set();
+        if (!CONFIG.INCLUDE_IMAGES) return out;
+        try {
+            el.querySelectorAll('img').forEach((img) => {
+                const src = img.getAttribute('src') || img.src || '';
+                if (!src || seen.has(src)) return;
+                if (/favicon|avatar|profile[_-]?photo|\bicon\b|logo|spinner|loading/i.test(src)) return;
+                const w = img.naturalWidth || img.clientWidth || 0;
+                const h = img.naturalHeight || img.clientHeight || 0;
+                if (w > 0 && h > 0 && (w < 24 || h < 24)) return;
+                const isInline = /^(data:image\/|blob:)/i.test(src);
+                if (!isInline && !looksLikeImageData(src)) return;
+                seen.add(src);
+                out.push({ kind: /^(data:image\/)/i.test(src) ? 'data' : 'url', src });
+            });
+        } catch (e) { /* ignore */ }
+        return out;
+    }
+
+    function extractThinkingFromGenericTurn(el) {
+        try {
+            // Common thinking/reasoning containers across platforms
+            const t = el.querySelector('ms-thought-chunk, [class*="thinking"], [class*="reasoning"], [data-testid*="thinking"], .hidden-thinking, details[class*="thought"]');
+            if (t) {
+                const txt = (t.innerText || t.textContent || '').trim();
+                if (txt.length >= THOUGHT_MIN_LENGTH) return txt;
+            }
+        } catch (e) { /* ignore */ }
+        return '';
+    }
+
+    //================================================================================
+    // GENERIC: FULL EXTRACTION -> NORMALIZED CONVERSATION
+    //================================================================================
+
+    async function buildConversationFromGenericDOM() {
+        const adapter = getAdapter();
+        const scroller = findGenericScroller();
+        const originalScrollPos = scroller.scrollTop;
+
+        updateButtonState('WORKING');
+
+        try {
+            // Load full history: scroll to top (loads older turns), then to bottom.
+            await genericScrollToTop(scroller);
+
+            const seenNodes = new Set();
+            const messages = [];
+            const passes = CONFIG.GENERIC_PASSES || 2; // stitched multi-pass (image-embed exporter)
+
+            for (let pass = 0; pass < passes; pass++) {
+                if (pass > 0) {
+                    await genericScrollToTop(scroller);
+                    await genericAutoScrollToBottom(scroller);
+                }
+                const turns = detectGenericTurns(adapter);
+
+                for (const el of turns) {
+                    const role = roleForGenericTurn(el, adapter);
+                    if (!role) continue;
+
+                    const text = extractTextFromGenericTurn(el, adapter);
+                    const thinking = role === 'model' ? extractThinkingFromGenericTurn(el) : '';
+                    const images = extractImagesFromGenericTurn(el);
+
+                    // Dedup by content+role (multi-pass may see the same node twice)
+                    const sig = role + ':' + (text || '') + ':' + images.length;
+                    const nodeKey = el;
+                    if (seenNodes.has(nodeKey)) {
+                        // merge images found in later passes
+                        const existing = messages.find(m => m.node === el);
+                        if (existing) {
+                            const seenSrc = new Set(existing.images.map(i => i.src));
+                            for (const img of images) if (!seenSrc.has(img.src)) existing.images.push(img);
+                        }
+                        continue;
+                    }
+                    seenNodes.add(nodeKey);
+
+                    const record = {
+                        node: el,
+                        index: messages.length + 1,
+                        role,
+                        kind: role === 'user' ? 'user' : 'response',
+                        text,
+                        thinking,
+                        code: '',
+                        codeResult: '',
+                        images
+                    };
+                    messages.push(record);
+                }
+            }
+
+            // Final ordering: DOM document order
+            // Final ordering: DOM document order (v2.2 fix: was passing the record
+            // object instead of its node, which threw on every generic-DOM export)
+            messages.sort((a, b) => {
+                if (!a.node || !b.node) return 0;
+                return (a.node.compareDocumentPosition(b.node) & Node.DOCUMENT_POSITION_FOLLOWING) ? -1 : 1;
+            });
+            messages.forEach((m, i) => { m.index = i + 1; delete m.node; });
+
+            const conv = emptyConversation();
+            conv.source = 'dom';
+            conv.title = getPageTitleGeneric();
+            conv.messages = messages;
+            conv.systemPrompt = getSystemInstructions();
+
+            scroller.scrollTop = originalScrollPos;
+            return { conv };
+        } catch (e) {
+            scroller.scrollTop = originalScrollPos;
+            return { error: `Generic DOM extraction failed: ${e.message}` };
+        } finally {
+            updateButtonState('IDLE');
+        }
+    }
+
+    function getPageTitleGeneric() {
+        try {
+            const t = document.title || '';
+            // Strip platform suffixes like " | Claude", " - ChatGPT", " | Z.ai - ..." (RevivalStack idea)
+            const cleaned = t
+                .replace(/\s*[|·-]\s*(Z\.?ai|Zhipu|GLM|ChatGPT|Claude|Gemini|Grok|DeepSeek|Kimi|Mistral Le Chat?|Copilot|Perplexity|Poe|Venice|AI Studio|Duck\.ai)[^|]*$/i, '')
+                .trim();
+            if (cleaned && cleaned.length > 2) return cleaned;
+        } catch (e) { /* ignore */ }
+        return `Chat_Export_${new Date().toISOString().slice(0, 10)}`;
+    }
+
+    //================================================================================
+    // MESSAGE PICKER DIALOG (base script v4.1) — visual selection with previews
+    //================================================================================
+
+    const PICKER_BADGE_LABELS = { user: 'USER', model: 'MODEL', thinking: 'THINK', code: 'CODE', response: 'MODEL' };
+
+    function buildMessagePreviewList(conv) {
+        if (!conv || !conv.messages || conv.messages.length === 0) return { ok: false, error: 'No messages detected yet — open a conversation first.' };
+        const items = conv.messages.map((m, i) => ({
+            index: m.index || i + 1,
+            role: m.role,
+            kind: m.kind || (m.role === 'user' ? 'user' : 'response'),
+            text: m.text || m.thinking || m.code || m.codeResult || '',
+            hasImages: (m.images || []).length > 0
+        }));
+        return { ok: true, source: `extraction source: ${conv.source}`, items };
+    }
+
+    function openMessagePickerDialog(conv, onApply) {
+        const preview = buildMessagePreviewList(conv);
+        if (!preview.ok) {
+            showToast(preview.error.replace(/\n/g, ' '), 'error');
+            return;
+        }
+        const items = preview.items;
+        if (items.length === 0) {
+            showToast('No messages detected yet — open a conversation first.', 'warn');
+            return;
+        }
+
+        const picked = new Set();
+        let startIdx = null;
+        let endIdx = null;
+        if (CONFIG.RANGE_MODE === 'specific') {
+            CONFIG.RANGE_IDS.forEach(n => { if (n >= 1 && n <= items.length) picked.add(n); });
+        } else if (CONFIG.RANGE_MODE === 'custom') {
+            startIdx = Math.min(Math.max(parseInt(CONFIG.RANGE_START, 10) || 1, 1), items.length);
+            const end = parseInt(CONFIG.RANGE_END, 10);
+            endIdx = Number.isFinite(end) && end >= 1 ? Math.min(end, items.length) : items.length;
+            if (endIdx < startIdx) endIdx = startIdx;
+            for (let n = startIdx; n <= endIdx; n++) picked.add(n);
+        }
+
+        const overlay = document.createElement('div');
+        overlay.className = 'msg-picker-overlay';
+        const dialog = document.createElement('div');
+        dialog.className = 'msg-picker';
+        overlay.appendChild(dialog);
+
+        const header = document.createElement('div');
+        header.className = 'msg-picker-header';
+        const title = document.createElement('span');
+        title.className = 'msg-picker-title';
+        title.textContent = 'Select messages';
+        const source = document.createElement('span');
+        source.className = 'msg-picker-source';
+        source.textContent = `${items.length} detected (${preview.source})`;
+        const tools = document.createElement('div');
+        tools.className = 'msg-picker-tools';
+        const countLabel = document.createElement('span');
+        countLabel.className = 'msg-picker-count';
+        const mkTool = (label, fn) => {
+            const b = document.createElement('button');
+            b.type = 'button';
+            b.textContent = label;
+            b.addEventListener('click', (e) => { e.stopPropagation(); fn(); });
+            tools.appendChild(b);
+        };
+        mkTool('All', () => { items.forEach(it => picked.add(it.index)); refresh(); });
+        mkTool('None', () => { picked.clear(); startIdx = endIdx = null; refresh(); });
+        mkTool('Invert', () => { items.forEach(it => picked.has(it.index) ? picked.delete(it.index) : picked.add(it.index)); refresh(); });
+        header.appendChild(title);
+        header.appendChild(countLabel);
+        header.appendChild(source);
+        header.appendChild(tools);
+        dialog.appendChild(header);
+
+        const list = document.createElement('div');
+        list.className = 'msg-picker-list';
+        const rowRefs = new Map();
+        items.forEach(item => {
+            const row = document.createElement('label');
+            row.className = 'msg-picker-row';
+
+            const box = document.createElement('input');
+            box.type = 'checkbox';
+            box.addEventListener('click', (e) => e.stopPropagation());
+            box.addEventListener('change', () => {
+                if (box.checked) picked.add(item.index); else picked.delete(item.index);
+                refresh();
+            });
+
+            const num = document.createElement('span');
+            num.className = 'msg-picker-num';
+            num.textContent = `#${item.index}`;
+
+            const badge = document.createElement('span');
+            badge.className = `msg-picker-badge ${item.kind}`;
+            badge.textContent = PICKER_BADGE_LABELS[item.kind] || 'MSG';
+
+            const text = document.createElement('span');
+            text.className = 'msg-picker-text';
+            const shown = item.text ? firstSentencePreview(item.text) : '';
+            text.textContent = shown || '[no text — images/code only]';
+            text.title = item.text ? item.text.slice(0, 300) : '';
+
+            const imgs = document.createElement('span');
+            imgs.className = 'msg-picker-imgs';
+            if (item.hasImages) imgs.textContent = '🖼';
+
+            const mkSeBtn = (label, title2, fn) => {
+                const b = document.createElement('button');
+                b.type = 'button';
+                b.className = 'msg-picker-se';
+                b.textContent = label;
+                b.title = title2;
+                b.addEventListener('click', (e) => { e.stopPropagation(); e.preventDefault(); fn(); });
+                return b;
+            };
+            const sBtn = mkSeBtn('S', 'Export starts at this message', () => {
+                startIdx = item.index;
+                if (endIdx !== null && endIdx < startIdx) endIdx = startIdx;
+                for (let n = startIdx; n <= (endIdx !== null ? endIdx : item.index); n++) picked.add(n);
+                refresh();
+            });
+            const eBtn = mkSeBtn('E', 'Export ends at this message', () => {
+                endIdx = item.index;
+                if (startIdx !== null && startIdx > endIdx) startIdx = endIdx;
+                for (let n = (startIdx !== null ? startIdx : 1); n <= endIdx; n++) picked.add(n);
+                refresh();
+            });
+
+            row.appendChild(box);
+            row.appendChild(num);
+            row.appendChild(badge);
+            row.appendChild(text);
+            row.appendChild(imgs);
+            row.appendChild(sBtn);
+            row.appendChild(eBtn);
+            list.appendChild(row);
+            rowRefs.set(item.index, { row, box, sBtn, eBtn });
+        });
+        dialog.appendChild(list);
+
+        const footer = document.createElement('div');
+        footer.className = 'msg-picker-footer';
+        const hint = document.createElement('span');
+        hint.className = 'msg-picker-hint';
+        hint.textContent = 'Tick boxes for specific messages, or press S then E on two rows to take the span between them.';
+        const cancelBtn = document.createElement('button');
+        cancelBtn.type = 'button';
+        cancelBtn.className = 'msg-picker-btn';
+        cancelBtn.textContent = 'Cancel';
+        cancelBtn.addEventListener('click', () => close());
+        const applyBtn = document.createElement('button');
+        applyBtn.type = 'button';
+        applyBtn.className = 'msg-picker-btn primary';
+        applyBtn.textContent = 'Apply';
+        applyBtn.addEventListener('click', () => {
+            const ids = [...picked].sort((a, b) => a - b);
+            if (ids.length === 0) {
+                showToast('Nothing selected — tick at least one message.', 'warn');
+                return;
+            }
+            const contiguous = ids.every((n, i) => i === 0 || n === ids[i - 1] + 1);
+            const result = contiguous
+                ? { mode: 'custom', start: ids[0], end: ids[ids.length - 1], ids }
+                : { mode: 'specific', ids };
+            close();
+            onApply(result);
+            const summary = result.mode === 'custom'
+                ? `messages ${result.start}-${result.end}`
+                : `${ids.length} message(s): ${compressIndices(ids)}`;
+            showToast(`Range set: ${summary}`, 'success');
+        });
+        footer.appendChild(hint);
+        footer.appendChild(cancelBtn);
+        footer.appendChild(applyBtn);
+        dialog.appendChild(footer);
+
+        function refresh() {
+            countLabel.textContent = `${picked.size} selected`;
+            rowRefs.forEach((refs, index) => {
+                refs.box.checked = picked.has(index);
+                refs.row.classList.toggle('in-range', startIdx !== null && endIdx !== null && index >= startIdx && index <= endIdx);
+                refs.row.classList.toggle('is-start', index === startIdx);
+                refs.row.classList.toggle('is-end', index === endIdx);
+                refs.sBtn.classList.toggle('active-s', index === startIdx);
+                refs.eBtn.classList.toggle('active-e', index === endIdx);
+            });
+        }
+
+        function close() {
+            document.removeEventListener('keydown', onKey, true);
+            overlay.remove();
+        }
+
+        function onKey(e) {
+            if (e.key === 'Escape') { e.stopPropagation(); close(); }
+        }
+
+        overlay.addEventListener('mousedown', (e) => { if (e.target === overlay) close(); });
+        document.addEventListener('keydown', onKey, true);
+
+        refresh();
+        document.body.appendChild(overlay);
+    }
+
+    //================================================================================
+    // WATCH MODE (Loominary-style): passively record every version of the
+    // conversation — edits and regenerations included — into a local archive.
+    //================================================================================
+
+    const WATCH_KEY = 'powerllm_watch_archive_v1';
+
+    const Watch = {
+        enabled: false,
+        observer: null,
+        lastSignature: null,
+        lastSnapshotAt: 0,
+        snapshotTimer: null,
+
+        start() {
+            if (this.enabled) return;
+            this.enabled = true;
+            this.attach();
+            showToast('Watch Mode enabled — recording versions in background.', 'success');
+            log('Watch Mode started.', 'success');
+        },
+
+        stop() {
+            this.enabled = false;
+            if (this.observer) { this.observer.disconnect(); this.observer = null; }
+            if (this.snapshotTimer) { clearTimeout(this.snapshotTimer); this.snapshotTimer = null; }
+            showToast('Watch Mode disabled.', 'info');
+            log('Watch Mode stopped.', 'info');
+        },
+
+        toggle() {
+            if (this.enabled) this.stop(); else this.start();
+        },
+
+        attach() {
+            // Debounced passive snapshot: any DOM change re-arms the timer.
+            const arm = debounce(() => { this.takeSnapshot('auto'); }, 1500);
+            this.observer = new MutationObserver((mutations) => {
+                if (!this.enabled) return;
+                arm();
+            });
+            this.observer.observe(document.body, { childList: true, subtree: true, characterData: true });
+        },
+
+        // Signature = cheap change detector; skip snapshots when nothing changed.
+        snapshotSignature(conv) {
+            const parts = conv.messages.map(m => `${m.role}:${(m.text || '').length}:${(m.thinking || '').length}`).join('|');
+            return `${conv.title}::${parts}`;
+        },
+
+        async takeSnapshot(reason) {
+            try {
+                const built = await captureCurrentConversation(false);
+                if (built.error) return;
+                const conv = built.conv;
+                const sig = this.snapshotSignature(conv);
+                if (sig === this.lastSignature) return;
+                this.lastSignature = sig;
+                this.lastSnapshotAt = Date.now();
+                this.archive(conv, reason);
+            } catch (e) {
+                log(`Watch snapshot failed: ${e.message}`, 'warn');
+            }
+        },
+
+        archive(conv, reason) {
+            const archive = loadArchive();
+            const entry = {
+                id: `${PLATFORM.id}-${Date.now()}`,
+                platform: PLATFORM.id,
+                platformLabel: PLATFORM.label,
+                title: conv.title,
+                url: conv.url,
+                capturedAt: new Date().toISOString(),
+                reason: reason || 'manual',
+                messageCount: conv.messages.length,
+                version: (archive.filter(e => e.title === conv.title).length + 1),
+                conversation: conv
+            };
+            archive.push(entry);
+            saveArchive(archive);
+            log(`Watch Mode archived v${entry.version} of "${conv.title}" (${entry.messageCount} messages, ${reason}).`, 'success');
+        }
+    };
+
+    function loadArchive() {
+        try {
+            const raw = typeof GM_getValue === 'function' ? GM_getValue(WATCH_KEY, '[]') : '[]';
+            const arr = JSON.parse(raw);
+            return Array.isArray(arr) ? arr : [];
+        } catch (e) {
+            return [];
+        }
+    }
+
+    function saveArchive(archive) {
+        try {
+            if (typeof GM_setValue === 'function') {
+                GM_setValue(WATCH_KEY, JSON.stringify(archive.slice(-500))); // cap at 500 snapshots
+            }
+        } catch (e) {
+            log(`Failed to save archive: ${e.message}`, 'error');
+        }
+    }
+
+    //================================================================================
+    // VAULT — search across the local archive (Loominary/Ophel Atlas style)
+    //================================================================================
+
+    function vaultSearch(query) {
+        const archive = loadArchive();
+        if (!query) return archive.slice().reverse();
+        const q = query.toLowerCase();
+        return archive.filter(e => {
+            if ((e.title || '').toLowerCase().includes(q)) return true;
+            if (String(e.platformLabel || '').toLowerCase().includes(q)) return true;
+            return (e.conversation && e.conversation.messages || []).some(m =>
+                ((m.text || '') + ' ' + (m.thinking || '')).toLowerCase().includes(q));
+        }).reverse();
+    }
+
+    function vaultExportEntry(entryId, fmt) {
+        const archive = loadArchive();
+        const entry = archive.find(e => e.id === entryId);
+        if (!entry) { showToast('Archive entry not found.', 'error'); return; }
+        const conv = entry.conversation;
+        const savedRangeMode = CONFIG.RANGE_MODE;
+        const savedStart = CONFIG.RANGE_START;
+        const savedEnd = CONFIG.RANGE_END;
+        const savedIds = CONFIG.RANGE_IDS.slice();
+        CONFIG.RANGE_MODE = 'all'; // export the archived snapshot in full
+        buildExport(conv, fmt).then(payload => {
+            if (payload.error) {
+                showToast(payload.error, 'error');
+            } else if (!payload.printed) {
+                triggerDownload(payload.content, payload.filename, payload.mime);
+                showToast(`Exported "${entry.title}" v${entry.version} from Vault (${formatSize(payload.content.length)}).`, 'success');
+            }
+        });
+        CONFIG.RANGE_MODE = savedRangeMode;
+        CONFIG.RANGE_START = savedStart;
+        CONFIG.RANGE_END = savedEnd;
+        CONFIG.RANGE_IDS = savedIds;
+    }
+
+    function vaultDeleteEntry(entryId) {
+        const archive = loadArchive();
+        const idx = archive.findIndex(e => e.id === entryId);
+        if (idx === -1) return;
+        archive.splice(idx, 1);
+        saveArchive(archive);
+        log('Vault entry deleted.', 'info');
+    }
+
+    function vaultClear() {
+        saveArchive([]);
+        showToast('Vault cleared.', 'info');
+    }
+
+    function vaultExportAllZIP() {
+        const archive = loadArchive();
+        if (archive.length === 0) { showToast('Vault is empty — nothing to export.', 'warn'); return; }
+        const files = archive.map((e, i) => ({
+            name: `${String(i + 1).padStart(3, '0')}-${safeFilename(e.title || 'chat', 'md').replace(/\.md$/, '')}/snapshot_v${e.version}_${e.capturedAt.replace(/[:]/g, '-')}.json`,
+            data: JSON.stringify(e.conversation, null, 2)
+        }));
+        const blob = createZip(files);
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = safeFilename(`PowerLLM_Vault_${archive.length}_snapshots`, 'zip');
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(() => URL.revokeObjectURL(url), 30000);
+        showToast(`Vault exported: ${archive.length} snapshots as ZIP.`, 'success');
+    }
+
+    function openVaultDialog() {
+        const archive = loadArchive();
+        const overlay = document.createElement('div');
+        overlay.className = 'msg-picker-overlay';
+        const dialog = document.createElement('div');
+        dialog.className = 'msg-picker vault-dialog';
+        overlay.appendChild(dialog);
+
+        // header with search box
+        const header = document.createElement('div');
+        header.className = 'msg-picker-header';
+        const title = document.createElement('span');
+        title.className = 'msg-picker-title';
+        title.textContent = `Vault — ${archive.length} snapshot(s)`;
+        const search = document.createElement('input');
+        search.type = 'search';
+        search.placeholder = 'Search all snapshots…';
+        search.className = 'vault-search';
+        header.appendChild(title);
+        header.appendChild(search);
+        dialog.appendChild(header);
+
+        const list = document.createElement('div');
+        list.className = 'msg-picker-list';
+        dialog.appendChild(list);
+
+        const footer = document.createElement('div');
+        footer.className = 'msg-picker-footer';
+        const hint = document.createElement('span');
+        hint.className = 'msg-picker-hint';
+        hint.textContent = 'Snapshots recorded by Watch Mode. Export any as MD/JSON, or download all as ZIP.';
+        const clearBtn = document.createElement('button');
+        clearBtn.type = 'button';
+        clearBtn.className = 'msg-picker-btn';
+        clearBtn.textContent = 'Clear Vault';
+        clearBtn.addEventListener('click', () => {
+            if (confirm('Delete ALL archived snapshots? This cannot be undone.')) {
+                vaultClear();
+                close();
+            }
+        });
+        const zipBtn = document.createElement('button');
+        zipBtn.type = 'button';
+        zipBtn.className = 'msg-picker-btn primary';
+        zipBtn.textContent = 'Export All (ZIP)';
+        zipBtn.addEventListener('click', () => vaultExportAllZIP());
+        const closeBtn = document.createElement('button');
+        closeBtn.type = 'button';
+        closeBtn.className = 'msg-picker-btn';
+        closeBtn.textContent = 'Close';
+        closeBtn.addEventListener('click', () => close());
+        footer.appendChild(hint);
+        footer.appendChild(clearBtn);
+        footer.appendChild(zipBtn);
+        footer.appendChild(closeBtn);
+        dialog.appendChild(footer);
+
+        function render(query) {
+            list.textContent = '';
+            const entries = vaultSearch(query);
+            if (entries.length === 0) {
+                const empty = document.createElement('div');
+                empty.className = 'vault-empty';
+                empty.textContent = 'No snapshots found. Enable Watch Mode to record conversation versions automatically.';
+                list.appendChild(empty);
+                return;
+            }
+            for (const e of entries) {
+                const row = document.createElement('div');
+                row.className = 'vault-row';
+
+                const num = document.createElement('span');
+                num.className = 'msg-picker-num';
+                num.textContent = `v${e.version}`;
+                const badge = document.createElement('span');
+                badge.className = 'msg-picker-badge response';
+                badge.textContent = (e.platformLabel || '').toUpperCase();
+                const text = document.createElement('span');
+                text.className = 'msg-picker-text';
+                text.textContent = `${e.title} — ${e.messageCount} msgs — ${new Date(e.capturedAt).toLocaleString()}`;
+                text.title = `captured: ${e.reason}`;
+
+                const mdBtn = document.createElement('button');
+                mdBtn.type = 'button';
+                mdBtn.className = 'msg-picker-se';
+                mdBtn.textContent = 'MD';
+                mdBtn.addEventListener('click', (ev) => { ev.stopPropagation(); vaultExportEntry(e.id, 'md'); });
+
+                const jsonBtn = document.createElement('button');
+                jsonBtn.type = 'button';
+                jsonBtn.className = 'msg-picker-se';
+                jsonBtn.textContent = 'JSON';
+                jsonBtn.addEventListener('click', (ev) => { ev.stopPropagation(); vaultExportEntry(e.id, 'json'); });
+
+                const delBtn = document.createElement('button');
+                delBtn.type = 'button';
+                delBtn.className = 'msg-picker-se';
+                delBtn.textContent = '✕';
+                delBtn.addEventListener('click', (ev) => { ev.stopPropagation(); vaultDeleteEntry(e.id); render(search.value); });
+
+                row.appendChild(num);
+                row.appendChild(badge);
+                row.appendChild(text);
+                row.appendChild(mdBtn);
+                row.appendChild(jsonBtn);
+                row.appendChild(delBtn);
+                list.appendChild(row);
+            }
+        }
+
+        search.addEventListener('input', debounce(() => render(search.value), 200));
+
+        function close() {
+            document.removeEventListener('keydown', onKey, true);
+            overlay.remove();
+        }
+        function onKey(ev) { if (ev.key === 'Escape') { ev.stopPropagation(); close(); } }
+
+        overlay.addEventListener('mousedown', (ev) => { if (ev.target === overlay) close(); });
+        document.addEventListener('keydown', onKey, true);
+
+        render('');
+        document.body.appendChild(overlay);
+        setTimeout(() => { try { search.focus(); } catch (e) {} }, 100);
+    }
+
+    //================================================================================
+    // EXPORT ORCHESTRATOR — one entry point for every export action
+    //================================================================================
+
+    // Capture the current conversation. v2 chain: native API engine first (when
+    // available and enabled), then NetSniffer capture (unknown platforms), then
+    // the platform's DOM engine. ShadowStore turns are merged into DOM results so
+    // exports stay complete even while Turbo prunes the DOM.
+    async function captureCurrentConversation(interactive = true) {
+        if (IS_AISTUDIO && CONFIG.EXTRACTION_MODE === 'xhr') {
+            return buildConversationFromXHR();
+        }
+        if (IS_AISTUDIO) {
+            try {
+                return await extractAistudioDOM();
+            } catch (e) {
+                if (e.message === 'Aborted') return { error: 'Aborted' };
+                return { error: e.message };
+            }
+        }
+
+        // v2: Venice native engine (encrypted IndexedDB + nacl secretbox)
+        if (PLATFORM.id === 'venice') {
+            try {
+                const v = await VeniceApi.build();
+                if (v && v.conv && v.conv.messages.length > 0) return v;
+                if (v && v.error) log(`Venice engine: ${v.error}`, 'warn');
+            } catch (e) { log(`Venice engine failed: ${e.message}`, 'warn'); }
+        }
+
+        // v2: Gamma decks (published/view pages) — dedicated deck extractor
+        if (typeof GammaDeck !== 'undefined' && GammaDeck.isGammaPage && GammaDeck.isGammaPage()) {
+            try {
+                const g = await GammaDeck.extractDeck();
+                if (g && g.conv) return g;
+                if (g && g.error) showToast(g.error, 'warn');
+            } catch (e) { log(`Gamma engine failed: ${e.message}`, 'warn'); }
+        }
+
+        // v2: NotebookLM gets its dedicated chat+artifacts engine.
+        if (PLATFORM.id === 'notebooklm') {
+            try {
+                const nb = await NotebookLM.build();
+                if (nb && nb.conv && nb.conv.messages.length > 0) return nb;
+                if (nb && nb.error) log(`NotebookLM engine: ${nb.error}`, 'warn');
+            } catch (e) { log(`NotebookLM engine failed: ${e.message}`, 'warn'); }
+        }
+
+        // v2: API-first for platforms with native engines (unless user forced DOM).
+        if (CONFIG.EXTRACTION_MODE !== 'dom' && hasNativeApiEngine()) {
+            const built = await buildConversationFromAPI();
+            if (built && built.conv) {
+                // v2.3 z.ai fix: `general_agent` chats persist only the ROOT user
+                // message in chat.history — the assistant turns live in the DOM.
+                // A 1-message API result must be merged with the DOM walk, not
+                // shipped as-is (this was the "only exported the first message" bug).
+                if (PLATFORM.id === 'zai' && built.conv.messages.length < 2) {
+                    log(`Z.ai API chain has ${built.conv.messages.length} message(s) — merging with DOM turns.`, 'info');
+                    const merged = await mergeApiWithDomConversation(built.conv);
+                    if (merged) return { conv: merged };
+                }
+                return built;
+            }
+        }
+
+        // v2: NetSniffer capture for unknown platforms (notrack, meta.ai, manus,
+        // lmarena, orbio, genspark, storm, venice, poe, copilot, pplx…)
+        if (CONFIG.EXTRACTION_MODE !== 'dom' && isSnifferPlatform() && NetSniffer.buffer.size > 0) {
+            try {
+                const sniffed = await NetSniffer.build();
+                if (sniffed && sniffed.conv && sniffed.conv.messages.length > 0) {
+                    log(`NetSniffer export: ${sniffed.conv.messages.length} messages from ${sniffed.conv.url}`, 'success');
+                    return sniffed;
+                }
+                if (sniffed && sniffed.error) log(`NetSniffer: ${sniffed.error}`, 'warn');
+            } catch (e) { log(`NetSniffer export failed: ${e.message}`, 'warn'); }
+        }
+
+        // DOM engine with ShadowStore merge. v2.2: suspend turbo pruning and restore
+        // the full DOM first so the export walk sees every turn (the ShadowStore
+        // merge below still re-adds anything that was pruned mid-session).
+        const turboWasOn = GenericTurbo.enabled;
+        if (turboWasOn) {
+            GenericTurbo.suspended = true;
+            GenericTurbo.restoreFullDOM();
+        }
+        let result;
+        try {
+            const domBuilt = await buildConversationFromGenericDOM();
+            if (domBuilt && domBuilt.conv) {
+                domBuilt.conv = GenericTurbo.mergeIntoConv(domBuilt.conv);
+            }
+            result = domBuilt;
+        } finally {
+            GenericTurbo.suspended = false;
+            if (turboWasOn) GenericTurbo.optimizeDOM();
+        }
+        return result;
+    }
+
+    // Detect the message count for labels (XHR capture or DOM turns).
+    function detectMessageCount() {
+        if (IS_AISTUDIO && CONFIG.EXTRACTION_MODE === 'xhr') {
+            if (capturedChatData) {
+                try {
+                    const root = capturedChatData[0];
+                    const history = findHistoryRecursive(root, 0, true);
+                    if (history) {
+                        return { count: history.filter(isTurn).length, source: 'XHR capture' };
+                    }
+                } catch (e) { /* fall through */ }
+            }
+            return { count: 0, source: 'no XHR data yet' };
+        }
+        if (IS_AISTUDIO) {
+            return { count: document.querySelectorAll('ms-chat-turn').length, source: 'DOM visible turns' };
+        }
+        const adapter = getAdapter();
+        let turns = 0;
+        try { turns = document.querySelectorAll(adapter.turnSelector).length; } catch (e) {}
+        return { count: turns, source: 'DOM turns' };
+    }
+
+    // v2.3: z.ai API+DOM merge — API gives authoritative title/author/model, the
+    // DOM walk gives the full turn list (general_agent chats keep only the root
+    // user message server-side). Dedup by normalized text so the root user
+    // message (both sources) is not exported twice.
+    async function mergeApiWithDomConversation(apiConv, domBuilder = buildConversationFromGenericDOM) {
+        let domConv = null;
+        try {
+            const domBuilt = await domBuilder();
+            domConv = domBuilt && domBuilt.conv;
+        } catch (e) {
+            log(`z.ai merge: DOM walk failed (${e.message}) — using API messages only.`, 'warn');
+            domConv = null;
+        }
+        try {
+            if (!domConv || !domConv.messages || domConv.messages.length === 0) {
+                // No DOM turns available: keep the API messages as-is.
+                const out = emptyConversation();
+                out.source = 'api';
+                out.title = (apiConv.title || '').trim();
+                out.author = apiConv.author || '';
+                out.url = apiConv.url;
+                out.messages = apiConv.messages.map(m => Object.assign({}, m));
+                out.messages.forEach((m, i) => { m.index = i + 1; });
+                return apiConv.messages.length > 0 ? out : null;
+            }
+
+            // v2.3.1: the DOM renders the same message with attachment chips
+            // ("file.user.js JS 137.8 KB") prefixed to the text, and truncated
+            // long messages with a "Show full message" affordance — so exact-key
+            // dedup missed the ROOT user message and appended it again at the
+            // END of the export. Match by role with prefix/containment tolerance,
+            // keep the DOM rendering (chips + inline images), and slot genuinely
+            // API-only turns (early history the DOM no longer shows) at the FRONT,
+            // not the end, since the API chain is chronological from the root.
+            const normFull = (s) => String(s || '').replace(/\s+/g, ' ').trim();
+            const MIN_CONTAIN = 24; // avoid false hits on very short texts
+
+            const domMsgs = domConv.messages.map(m => Object.assign({}, m));
+
+            const apiOnly = [];
+            const domSeen = new Set(); // indexes of domMsgs claimed by an API match
+            for (const am of apiConv.messages) {
+                const aFull = normFull(am.text);
+                let matchedIdx = -1;
+                for (let i = 0; i < domMsgs.length; i++) {
+                    if (domMsgs[i].role !== am.role || domSeen.has(i)) continue;
+                    const dFull = normFull(domMsgs[i].text);
+                    if (aFull === dFull) { matchedIdx = i; break; }
+                    // prefix/containment tolerance (attachment chips or truncation)
+                    if (aFull.length >= MIN_CONTAIN && dFull.length >= MIN_CONTAIN &&
+                        (dFull.includes(aFull) || aFull.includes(dFull))) { matchedIdx = i; break; }
+                }
+                if (matchedIdx >= 0) {
+                    domSeen.add(matchedIdx);
+                    // enrich the DOM record with API-only metadata
+                    const dm = domMsgs[matchedIdx];
+                    if (!dm.model && am.model) dm.model = am.model;
+                    if (!dm.timestamp && am.timestamp) dm.timestamp = am.timestamp;
+                } else {
+                    apiOnly.push(Object.assign({}, am));
+                }
+            }
+
+            const out = emptyConversation();
+            out.source = 'api+dom';
+            out.title = (apiConv.title || domConv.title || '').trim() || domConv.title;
+            out.author = apiConv.author || '';
+            out.url = apiConv.url || domConv.url;
+            // chronological: API-only early turns first, then the DOM walk
+            out.messages = [...apiOnly, ...domMsgs];
+            out.messages.forEach((m, i) => { m.index = i + 1; });
+            return out;
+        } catch (e) {
+            log(`z.ai API+DOM merge failed: ${e.message}`, 'warn');
+            return null;
+        }
+    }
+
+    // Build ZIP package: export file + images as separate entries (Ophel Atlas style)
+    async function buildZipExport(conv) {
+        const meta = prepareMessageList(conv.messages);
+        const files = [];
+        const fmt = CONFIG.FORMAT === 'pdf' ? 'md' : CONFIG.FORMAT;
+
+        const payload = await buildExport(conv, fmt === 'pdf' ? 'md' : fmt);
+        if (payload.error) return payload;
+        if (payload.printed) return { error: 'PDF opens a print dialog; use ZIP with a file format instead.' };
+
+        const baseName = (payload.filename || 'export.md').replace(/\.[^.]+$/, '');
+        files.push({ name: `${baseName}.${extForFormat(fmt)}`, data: payload.content });
+
+        // Collect and dedup all images; embed or link them as files in the zip
+        const imgDir = 'images';
+        const seen = new Set();
+        let n = 0;
+        for (const msg of meta.list) {
+            if (!CONFIG.INCLUDE_IMAGES || !msg.images) continue;
+            for (const ref of msg.images) {
+                if (seen.has(ref.src)) continue;
+                seen.add(ref.src);
+                n++;
+                let ext = 'png';
+                let dataPromise = null;
+                if (ref.kind === 'data') {
+                    const m = ref.src.match(/^data:image\/([a-z0-9+.-]+);base64,(.*)$/is);
+                    if (m) { ext = m[1].replace('svg+xml', 'svg'); dataPromise = Promise.resolve(m[2]); }
+                } else if (ref.kind === 'url' && CONFIG.IMAGE_EMBED) {
+                    dataPromise = imageToDataUrl(ref.src).then(d => d ? d.split(',')[1] : null);
+                }
+                if (!dataPromise) continue;
+                const b64 = await dataPromise;
+                if (!b64) continue;
+                const bytes = Uint8Array.from(atob(b64), c => c.charCodeAt(0));
+                files.push({ name: `${imgDir}/image_${String(n).padStart(3, '0')}.${ext}`, data: bytes });
+            }
+        }
+
+        // Also include the JSON sidecar for portability
+        files.push({ name: `${baseName}.json`, data: generateJSON(conv, meta) });
+
+        return { ok: true, zip: createZip(files), imageCount: n, baseName };
+    }
+
+    async function exportCurrentConversation() {
+        if (await streamingGuardBlocksExport()) {
+            showToast('Export cancelled — response still streaming.', 'warn');
+            updateButtonState('IDLE');
+            return;
+        }
+        updateButtonState('WORKING');
+        try {
+            const built = await enrichWithArtifacts(await captureCurrentConversation(true));
+            if (built.error) {
+                showToast(built.error, 'error');
+                updateButtonState('ERROR');
+                return;
+            }
+            const conv = built.conv;
+            if (CONFIG.FORMAT === 'zip') {
+                const zr = await buildZipExport(conv);
+                if (zr.error) { showToast(zr.error, 'error'); updateButtonState('ERROR'); return; }
+                const url = URL.createObjectURL(zr.zip);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = safeFilename(zr.baseName || 'PowerLLM_Export', 'zip');
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                setTimeout(() => URL.revokeObjectURL(url), 30000);
+                showToast(`ZIP exported (${zr.imageCount} image(s) included).`, 'success');
+                updateButtonState('SUCCESS');
+                return;
+            }
+            const payload = await buildExport(conv, CONFIG.FORMAT);
+            if (payload.error) {
+                showToast(payload.error, 'error');
+                updateButtonState('ERROR');
+                return;
+            }
+            if (payload.printed) {
+                showToast('Print dialog opened — choose "Save as PDF".', 'success');
+                updateButtonState('SUCCESS');
+                return;
+            }
+            triggerDownload(payload.content, payload.filename, payload.mime);
+            showToast(`Exported ${payload.meta.list.length} of ${payload.meta.total} messages (${formatSize(payload.content.length)}).`, 'success');
+            updateButtonState('SUCCESS');
+        } catch (e) {
+            showToast(`Export failed: ${e.message}`, 'error');
+            updateButtonState('ERROR');
+        }
+    }
+
+    async function copyExportMarkdown() {
+        const built = await enrichWithArtifacts(await captureCurrentConversation(true));
+        if (built.error) { showToast(built.error, 'error'); return; }
+        const payload = await buildExport(built.conv, 'md');
+        if (payload.error) { showToast(payload.error, 'error'); return; }
+        try {
+            await copyTextToClipboard(payload.content);
+            showToast(`Copied ${payload.meta.list.length} of ${payload.meta.total} messages (${formatSize(payload.content.length)}) to clipboard.`, 'success');
+        } catch (e) {
+            showToast(`Clipboard copy failed: ${e.message}`, 'error');
+        }
+    }
+
+    async function exportConversationJSON() {
+        const built = await enrichWithArtifacts(await captureCurrentConversation(true));
+        if (built.error) { showToast(built.error, 'error'); return; }
+        const payload = await buildExport(built.conv, 'json');
+        if (payload.error) { showToast(payload.error, 'error'); return; }
+        triggerDownload(payload.content, payload.filename, 'application/json;charset=utf-8');
+        showToast(`JSON exported (${payload.meta.list.length} of ${payload.meta.total} messages, ${formatSize(payload.content.length)}).`, 'success');
+    }
+
+    //================================================================================
+    // HOTKEYS (Lanforia-style: Alt+M markdown, Alt+J JSON, Alt+C collapse, Alt+E export)
+    //================================================================================
+
+    window.addEventListener('keydown', (e) => {
+        if (!e.altKey || e.ctrlKey || e.metaKey) return;
+
+        const active = document.activeElement;
+        if (active && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA' || active.isContentEditable)) return;
+
+        if (e.key === 'm' || e.key === 'M') {
+            e.preventDefault(); e.stopPropagation();
+            exportCurrentConversation();
+        } else if (e.key === 'j' || e.key === 'J') {
+            e.preventDefault(); e.stopPropagation();
+            exportConversationJSON();
+        } else if (e.key === 'b' || e.key === 'B') {
+            e.preventDefault(); e.stopPropagation();
+            openBranchExplorer();
+        } else if (e.key === 'c' || e.key === 'C') {
+            e.preventDefault(); e.stopPropagation();
+            if (IS_AISTUDIO) {
+                const c = collapseAllCode();
+                showToast(`Collapsed ${c} code block(s).`, 'info');
+            }
+        }
+    });
+
+    // Base-script quick export: Ctrl+Shift+E = quick markdown export
+    window.addEventListener('keydown', (e) => {
+        if (!(e.ctrlKey || e.metaKey) || !e.shiftKey) return;
+        if (e.key !== 'E' && e.key !== 'e') return;
+
+        const active = document.activeElement;
+        if (active && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA' || active.isContentEditable)) return;
+
+        e.preventDefault();
+        e.stopPropagation();
+        hideTooltip();
+        if (isScrolling) {
+            abortDOMExtraction();
+        } else {
+            processAndDownload();
+        }
+    });
+
+    function abortDOMExtraction() {
+        if (abortController) {
+            abortController.abort();
+        }
+        isScrolling = false;
+        log('Extraction aborted by user.', 'warn');
+        updateButtonState('IDLE');
+    }
+
+    async function processAndDownload() {
+        if (await streamingGuardBlocksExport()) { showToast('Export cancelled — response still streaming.', 'warn'); return; }
+        await exportCurrentConversation();
+    }
+
+    //================================================================================
+    // TOOLTIP (base script)
+    //================================================================================
+
+    let downloadButton = null;
+    let downloadIcon = null;
+    let tooltipElement = null;
+    let currentTooltipTarget = null;
+
+    function getTooltipElement() {
+        if (tooltipElement && document.body.contains(tooltipElement)) {
+            return tooltipElement;
+        }
+        tooltipElement = document.createElement('div');
+        tooltipElement.id = 'powerllm-tooltip';
+        document.body.appendChild(tooltipElement);
+        return tooltipElement;
+    }
+
+    function positionAndShowTooltip(targetElement, message) {
+        const tooltip = getTooltipElement();
+        tooltip.textContent = message;
+        currentTooltipTarget = targetElement;
+
+        tooltip.classList.remove('pos-top', 'pos-bottom', 'visible');
+
+        const btnRect = targetElement.getBoundingClientRect();
+        const btnCenterX = btnRect.left + btnRect.width / 2;
+
+        tooltip.style.display = 'block';
+        tooltip.style.visibility = 'hidden';
+
+        const tooltipWidth = tooltip.offsetWidth;
+        const tooltipHeight = tooltip.offsetHeight;
+
+        const MARGIN = 8;
+        const GAP = 12;
+
+        let left = btnCenterX - (tooltipWidth / 2);
+        left = Math.max(MARGIN, Math.min(window.innerWidth - tooltipWidth - MARGIN, left));
+
+        const topCandidate = btnRect.top - tooltipHeight - GAP;
+        const bottomCandidate = btnRect.bottom + GAP;
+
+        let top;
+        let placement;
+
+        if (topCandidate >= MARGIN) {
+            top = topCandidate;
+            placement = 'pos-top';
+        } else {
+            top = bottomCandidate;
+            placement = 'pos-bottom';
+            // bottom placement must not overflow the viewport either (v2.2)
+            if (top + tooltipHeight > window.innerHeight - MARGIN) {
+                top = Math.max(MARGIN, window.innerHeight - tooltipHeight - MARGIN);
+            }
+        }
+
+        tooltip.classList.add(placement);
+
+        const arrowX = btnCenterX - left;
+        const arrowClamped = Math.max(10, Math.min(tooltipWidth - 10, arrowX));
+        tooltip.style.setProperty('--tooltip-arrow-left', `${arrowClamped}px`);
+
+        tooltip.style.left = `${left}px`;
+        tooltip.style.top = `${top}px`;
+
+        tooltip.style.visibility = '';
+        tooltip.offsetHeight; // Force reflow
+        tooltip.classList.add('visible');
+    }
+
+    function showTooltip(targetElement, customText = null) {
+        if (currentTooltipTarget && currentTooltipTarget !== targetElement) {
+            hideTooltip();
+        }
+        const message = customText || 'Left-click: export this chat (MD · JSON · TXT · CSV · HTML · PDF · ZIP)\nRight-click: settings (ranges, picker, images, Vault)\nAlt+M: MD · Alt+J: JSON · Ctrl+Shift+E: quick MD';
+        positionAndShowTooltip(targetElement, message);
+    }
+
+    function hideTooltip(owner = null) {
+        if (owner && currentTooltipTarget && owner !== currentTooltipTarget) return;
+        if (tooltipElement) {
+            tooltipElement.classList.remove('visible');
+        }
+        currentTooltipTarget = null;
+    }
+
+    //================================================================================
+    // TURBO RESTORE CHIP (v2.2) — appears above the download button while Turbo is
+    // pruning, showing how many older turns are hidden/buffered; click restores the
+    // newest batch (GenericTurbo.restoreBatch) or everything (AI Studio Turbo).
+    //================================================================================
+
+    function getActiveTurbo() {
+        if (IS_AISTUDIO) return Turbo.enabled ? Turbo : null;
+        return GenericTurbo.enabled ? GenericTurbo : null;
+    }
+
+    function updateTurboRestoreChip() {
+        const chip = document.getElementById('powerllm-turbo-chip');
+        if (!chip) return;
+        const engine = getActiveTurbo();
+        const hidden = engine ? (engine.hiddenMessages.length + engine.detachedMessages.length) : 0;
+        if (!engine || engine.suspended || hidden === 0) {
+            chip.style.display = 'none';
+            return;
+        }
+        chip.textContent = `⬆ ${hidden} pruned — restore`;
+        chip.style.display = 'block';
+        if (downloadButton) {
+            const rect = downloadButton.getBoundingClientRect();
+            const cw = chip.offsetWidth;
+            let left = rect.left + rect.width / 2 - cw / 2;   // centered above the button
+            left = Math.max(8, Math.min(window.innerWidth - cw - 8, left));
+            chip.style.left = `${left}px`;
+            chip.style.top = `${Math.max(8, rect.top - 34)}px`;
+        }
+    }
+
+    function handleTurboRestoreClick() {
+        const engine = getActiveTurbo();
+        if (!engine) return;
+        if (typeof engine.restoreBatch === 'function') engine.restoreBatch();
+        else engine.restoreFullDOM();
+        updateTurboRestoreChip();
+    }
+
+    //================================================================================
+    // FLOATING BUTTON (branded rounded-square dock tile + draggable + 6-point snap)
+    //================================================================================
+
+    // Dock positions (v2.2: 6 snap points — 4 corners + the two vertical edges'
+    // midpoints; the default docks the button to the right edge, out of the way
+    // of chat input boxes at the bottom and toolbars at the top).
+    const CORNERS = {
+        'top-left':      { left: '20px', top: '80px', right: '', bottom: '' },
+        'top-right':     { right: '20px', top: '80px', left: '', bottom: '' },
+        'middle-left':   { left: '14px', top: 'calc(50% - 25px)', right: '', bottom: '' },
+        'middle-right':  { right: '14px', top: 'calc(50% - 25px)', left: '', bottom: '' },
+        'bottom-left':   { left: '20px', bottom: '80px', right: '', top: '' },
+        'bottom-right':  { right: '20px', bottom: '80px', left: '', top: '' }
+    };
+
+    function applyButtonPosition(btn) {
+        const corner = CORNERS[CONFIG.BUTTON_CORNER] || CORNERS['bottom-right'];
+        Object.assign(btn.style, corner);
+    }
+
+    // Brand glyph (v2.2): download arrow into a tray, drawn inline so the button
+    // reads as PowerLLM rather than a plain emoji.
+    const FAB_ICON_SVG = '<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M12 4.5v10.5m0 0-4.2-4.2M12 15l4.2-4.2" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M5.5 19.5h13" stroke="#a9c9ff" stroke-width="2.2" stroke-linecap="round"/></svg>';
+    const FAB_ICON_SPINNER = '<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><circle cx="12" cy="12" r="8.5" stroke="rgba(255,255,255,0.25)" stroke-width="2.4"/><path d="M12 3.5a8.5 8.5 0 0 1 8.5 8.5" stroke="#fbbc04" stroke-width="2.4" stroke-linecap="round"/></svg>';
+
+    function createFloatingButton() {
+        if (document.getElementById('powerllm-fab')) return;
+        if (!document.body) return;
+
+        const fab = document.createElement('div');
+        fab.id = 'powerllm-fab';
+        fab.title = 'PowerLLM — Ultimate AI Chat Exporter';
+
+        const icon = document.createElement('span');
+        icon.className = 'powerllm-fab-icon';
+        icon.innerHTML = FAB_ICON_SVG;
+        fab.appendChild(icon);
+
+        const badge = document.createElement('span');
+        badge.className = 'powerllm-fab-badge';
+        badge.dataset.initials = PLATFORM.id === 'aistudio' ? 'AIS' : PLATFORM.label.slice(0, 3).toUpperCase();
+        badge.textContent = badge.dataset.initials;
+        fab.appendChild(badge);
+
+        applyButtonPosition(fab);
+
+        fab.addEventListener('click', (e) => {
+            if (e.button === 0 && !fab.dragged) {
+                hideTooltip();
+                if (isScrolling) abortDOMExtraction();
+                else processAndDownload();
+            }
+        });
+
+        fab.addEventListener('contextmenu', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            hideTooltip();
+            SettingsPanel.toggle(fab);
+        });
+
+        fab.addEventListener('mouseenter', () => {
+            if (isScrolling) {
+                showTooltip(fab, `Extracting conversation...\nFound: ${collectedDOMData.size} messages\nClick to abort`);
+            } else {
+                showTooltip(fab);
+            }
+        });
+        fab.addEventListener('mouseleave', () => hideTooltip(fab));
+
+        // Draggable + corner snapping (AI Chat Markdown Exporter style)
+        let isDragging = false;
+        let startX = 0, startY = 0;
+        let moved = false;
+
+        fab.addEventListener('mousedown', (e) => {
+            if (e.button !== 0) return;
+            isDragging = true;
+            moved = false;
+            startX = e.clientX;
+            startY = e.clientY;
+            fab.dragged = false;
+            e.preventDefault();
+        });
+
+        document.addEventListener('mousemove', (e) => {
+            if (!isDragging) return;
+            const dx = e.clientX - startX;
+            const dy = e.clientY - startY;
+            if (Math.abs(dx) > 4 || Math.abs(dy) > 4) moved = true;
+            if (moved) {
+                fab.style.transition = 'none';
+                fab.style.right = 'auto';
+                fab.style.bottom = 'auto';
+                fab.style.left = `${Math.max(8, Math.min(window.innerWidth - 48, e.clientX - 18))}px`;
+                fab.style.top = `${Math.max(8, Math.min(window.innerHeight - 48, e.clientY - 18))}px`;
+            }
+        });
+
+        document.addEventListener('mouseup', () => {
+            if (!isDragging) return;
+            isDragging = false;
+            if (moved) {
+                // snap to the nearest of the 6 dock points
+                const rect = fab.getBoundingClientRect();
+                const cx = rect.left + rect.width / 2;
+                const cy = rect.top + rect.height / 2;
+                const W = window.innerWidth, H = window.innerHeight;
+                const S = 48; // approx button size incl. shadow
+                const centers = {
+                    'top-left':      [20 + S / 2, 80 + S / 2],
+                    'top-right':     [W - 20 - S / 2, 80 + S / 2],
+                    'middle-left':   [14 + S / 2, H / 2],
+                    'middle-right':  [W - 14 - S / 2, H / 2],
+                    'bottom-left':   [20 + S / 2, H - 80 - S / 2],
+                    'bottom-right':  [W - 20 - S / 2, H - 80 - S / 2]
+                };
+                let nearest = 'middle-right', bestDist = Infinity;
+                for (const name of Object.keys(centers)) {
+                    const dx = cx - centers[name][0];
+                    const dy = cy - centers[name][1];
+                    const d = dx * dx + dy * dy;
+                    if (d < bestDist) { bestDist = d; nearest = name; }
+                }
+                CONFIG.BUTTON_CORNER = nearest;
+                saveSettings();
+                fab.style.left = ''; fab.style.top = ''; fab.style.right = ''; fab.style.bottom = '';
+                applyButtonPosition(fab);
+                showToast(`Button docked: ${corner.replace('-', ' ')}.`, 'info');
+            }
+        });
+
+        document.body.appendChild(fab);
+        downloadButton = fab;
+        downloadIcon = icon;
+
+        // Turbo restore chip (v2.2): sits just above the button while pruning
+        const turboChip = document.createElement('div');
+        turboChip.id = 'powerllm-turbo-chip';
+        turboChip.addEventListener('click', (e) => {
+            e.stopPropagation();
+            handleTurboRestoreClick();
+        });
+        document.body.appendChild(turboChip);
+
+        if (!CONFIG.HINT_DISMISSED) {
+            setTimeout(() => showExportHint(fab), 900);
+        }
+    }
+
+    function updateButtonState(state) {
+        if (!downloadButton || !downloadIcon) return;
+        downloadButton.style.opacity = '1';
+        downloadButton.style.cursor = 'pointer';
+
+        switch (state) {
+            case 'WORKING':
+                downloadIcon.innerHTML = FAB_ICON_SPINNER;
+                downloadIcon.style.color = '';
+                downloadIcon.classList.add('spinning');
+                break;
+            case 'SUCCESS':
+                downloadIcon.textContent = '✓';
+                downloadIcon.style.color = '#6fe39b';
+                downloadIcon.classList.remove('spinning');
+                setTimeout(() => updateButtonState('IDLE'), 3000);
+                break;
+            case 'ERROR':
+                downloadIcon.textContent = '✕';
+                downloadIcon.style.color = '#ff9c93';
+                downloadIcon.classList.remove('spinning');
+                setTimeout(() => updateButtonState('IDLE'), 3000);
+                break;
+            default:
+                downloadIcon.innerHTML = FAB_ICON_SVG;
+                downloadIcon.style.color = '';
+                downloadIcon.classList.remove('spinning');
+                // restore the platform badge if a live extraction count replaced it
+                const idleBadge = downloadButton.querySelector('.powerllm-fab-badge');
+                if (idleBadge && idleBadge.dataset.initials) idleBadge.textContent = idleBadge.dataset.initials;
+        }
+    }
+
+    //================================================================================
+    // HINT BANNER (base script, first-run)
+    //================================================================================
+
+    function showExportHint(fab) {
+        if (CONFIG.HINT_DISMISSED) return;
+        if (document.getElementById('powerllm-hint')) return;
+        if (!fab) return;
+
+        const hint = document.createElement('div');
+        hint.id = 'powerllm-hint';
+
+        const title = document.createElement('div');
+        title.className = 'hint-title';
+        title.textContent = '💡 PowerLLM installed';
+        hint.appendChild(title);
+
+        const text = document.createElement('div');
+        text.className = 'hint-text';
+        text.textContent = `Left-click to export this chat (MD, JSON, TXT, CSV, HTML, PDF, ZIP). Right-click the button for settings: ranges, picker, thinking, images, Watch Mode, Vault.`;
+        hint.appendChild(text);
+
+        const footer = document.createElement('div');
+        footer.className = 'hint-footer';
+
+        const label = document.createElement('label');
+        label.className = 'hint-checkbox-label';
+        const checkbox = document.createElement('input');
+        checkbox.type = 'checkbox';
+        checkbox.id = 'powerllm-hint-dismiss';
+        label.appendChild(checkbox);
+        label.appendChild(document.createTextNode("Don't show again"));
+        footer.appendChild(label);
+
+        const closeBtn = document.createElement('button');
+        closeBtn.className = 'hint-close';
+        closeBtn.textContent = 'Got it';
+        footer.appendChild(closeBtn);
+        hint.appendChild(footer);
+
+        document.body.appendChild(hint);
+
+        // Place relative to the button using the banner's real measured size and
+        // clamp it inside the viewport so it is never cut off (v2.2 fix).
+        const rect = fab.getBoundingClientRect();
+        const hw = hint.offsetWidth;
+        const hh = hint.offsetHeight;
+        const M = 12, GAP = 10;
+        let left = rect.left - hw - GAP;               // prefer beside the button
+        if (left < M) left = Math.min(rect.left, window.innerWidth - hw - M);
+        left = Math.max(M, left);
+        let top = rect.top + rect.height / 2 - hh / 2; // vertically centered on the button
+        top = Math.max(M, Math.min(window.innerHeight - hh - M, top));
+        hint.style.top = `${top}px`;
+        hint.style.left = `${left}px`;
+
+        const closeHint = () => {
+            if (checkbox.checked) {
+                CONFIG.HINT_DISMISSED = true;
+                saveSettings();
+            }
+            hint.style.animation = 'none';
+            hint.style.opacity = '0';
+            hint.style.transform = 'translateY(-10px)';
+            hint.style.transition = 'opacity 0.2s, transform 0.2s';
+            setTimeout(() => hint.remove(), 200);
+        };
+
+        closeBtn.addEventListener('click', closeHint);
+
+        const outsideClickHandler = (e) => {
+            if (!hint.contains(e.target) && e.target !== fab && !fab.contains(e.target)) {
+                closeHint();
+                document.removeEventListener('mousedown', outsideClickHandler);
+            }
+        };
+        setTimeout(() => {
+            document.addEventListener('mousedown', outsideClickHandler);
+        }, 300);
+
+        setTimeout(() => {
+            if (document.getElementById('powerllm-hint')) closeHint();
+        }, 20000);
+    }
+
+    //================================================================================
+    // GLOBAL STYLES (GM_addStyle when granted; scoped class names to avoid site conflicts)
+    //================================================================================
+
+    function installStyles() {
+        const css = `
+                /* Floating action button (v2.2: branded rounded-square dock tile) */
+                #powerllm-fab {
+                    position: fixed;
+                    width: 46px;
+                    height: 46px;
+                    border-radius: 14px;
+                    background: linear-gradient(145deg, #2f86f6 0%, #1a5bc0 55%, #12469e 100%);
+                    border: 1px solid rgba(255,255,255,0.28);
+                    color: #fff;
+                    display: flex;
+                    align-items: center;
+                    justify-content: center;
+                    cursor: pointer;
+                    z-index: ${Z_INDEX};
+                    box-shadow: 0 6px 18px rgba(18, 73, 168, 0.45), 0 2px 6px rgba(0,0,0,0.35), inset 0 1px 0 rgba(255,255,255,0.25);
+                    user-select: none;
+                    transition: background 0.2s, transform 0.15s, box-shadow 0.2s;
+                    font-family: system-ui, sans-serif;
+                }
+                #powerllm-fab:hover {
+                    background: linear-gradient(145deg, #4a97f8 0%, #2467d2 55%, #1a55b4 100%);
+                    transform: scale(1.06);
+                    box-shadow: 0 8px 22px rgba(18, 73, 168, 0.55), 0 2px 8px rgba(0,0,0,0.35), inset 0 1px 0 rgba(255,255,255,0.3);
+                }
+                #powerllm-fab:active { transform: scale(0.94); }
+                #powerllm-fab .powerllm-fab-icon { width: 24px; height: 24px; display: flex; align-items: center; justify-content: center; font-size: 16px; line-height: 1; }
+                #powerllm-fab .powerllm-fab-icon svg { width: 24px; height: 24px; display: block; }
+                #powerllm-fab .powerllm-fab-icon.spinning { animation: powerllm-spin 1s linear infinite; display: inline-block; }
+                @keyframes powerllm-spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+                #powerllm-fab .powerllm-fab-badge {
+                    position: absolute;
+                    bottom: -6px;
+                    right: -8px;
+                    font-size: 8px;
+                    font-weight: 700;
+                    background: #0b1e3c;
+                    color: #8ab4f8;
+                    border: 1px solid #3c6ac0;
+                    border-radius: 7px;
+                    padding: 1px 5px;
+                    letter-spacing: 0.5px;
+                    font-variant-numeric: tabular-nums;
+                    pointer-events: none;
+                }
+
+                /* Turbo restore chip (v2.2) */
+                #powerllm-turbo-chip {
+                    position: fixed;
+                    display: none;
+                    background: #202124;
+                    border: 1px solid #5f6368;
+                    color: #8ab4f8;
+                    font-size: 11px;
+                    font-weight: 600;
+                    font-family: system-ui, Roboto, sans-serif;
+                    padding: 4px 10px;
+                    border-radius: 12px;
+                    cursor: pointer;
+                    z-index: ${Z_INDEX};
+                    box-shadow: 0 2px 8px rgba(0,0,0,0.35);
+                    user-select: none;
+                    white-space: nowrap;
+                }
+                #powerllm-turbo-chip:hover { background: #2d2e31; border-color: #8ab4f8; }
+
+                /* Tooltip */
+                #powerllm-tooltip {
+                    position: fixed;
+                    background: #303134;
+                    border: 1px solid #5f6368;
+                    border-radius: 4px;
+                    padding: 6px 10px;
+                    font-family: system-ui, Roboto, sans-serif;
+                    font-size: 11px;
+                    font-weight: 500;
+                    color: #e8eaed;
+                    box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+                    z-index: ${Z_INDEX};
+                    pointer-events: none;
+                    opacity: 0;
+                    visibility: hidden;
+                    transition: opacity 0.1s ease, visibility 0.1s ease;
+                    white-space: pre-line;
+                    text-align: center;
+                    line-height: 1.45;
+                    max-width: 320px;
+                }
+                #powerllm-tooltip.visible { opacity: 1; visibility: visible; }
+                #powerllm-tooltip::before, #powerllm-tooltip::after {
+                    content: '';
+                    position: absolute;
+                    left: var(--tooltip-arrow-left, 50%);
+                    transform: translateX(-50%);
+                    width: 0; height: 0;
+                }
+                #powerllm-tooltip.pos-top::before {
+                    bottom: -6px;
+                    border-left: 6px solid transparent;
+                    border-right: 6px solid transparent;
+                    border-top: 6px solid #5f6368;
+                }
+                #powerllm-tooltip.pos-top::after {
+                    bottom: -5px;
+                    border-left: 5px solid transparent;
+                    border-right: 5px solid transparent;
+                    border-top: 5px solid #303134;
+                }
+                #powerllm-tooltip.pos-bottom::before {
+                    top: -6px;
+                    border-left: 6px solid transparent;
+                    border-right: 6px solid transparent;
+                    border-bottom: 6px solid #5f6368;
+                }
+                #powerllm-tooltip.pos-bottom::after {
+                    top: -5px;
+                    border-left: 5px solid transparent;
+                    border-right: 5px solid transparent;
+                    border-bottom: 5px solid #303134;
+                }
+
+                /* Toasts */
+                .powerllm-toast {
+                    position: fixed;
+                    left: 50%;
+                    bottom: 28px;
+                    transform: translateX(-50%) translateY(12px);
+                    background: #303134;
+                    border: 1px solid #5f6368;
+                    color: #e8eaed;
+                    padding: 10px 16px;
+                    border-radius: 8px;
+                    font-family: system-ui, Roboto, sans-serif;
+                    font-size: 12px;
+                    font-weight: 500;
+                    z-index: ${Z_INDEX};
+                    box-shadow: 0 4px 16px rgba(0,0,0,0.4);
+                    opacity: 0;
+                    transition: opacity 0.25s ease, transform 0.25s ease;
+                    max-width: min(80vw, 480px);
+                    text-align: center;
+                    white-space: pre-line;
+                    pointer-events: none;
+                }
+                .powerllm-toast.visible { opacity: 1; transform: translateX(-50%) translateY(0); }
+                .powerllm-toast.success { border-color: #34a853; }
+                .powerllm-toast.error { border-color: #ea4335; }
+
+                /* First-run hint */
+                #powerllm-hint {
+                    position: fixed;
+                    background: #1a73e8;
+                    color: #fff;
+                    padding: 12px 16px;
+                    border-radius: 10px;
+                    font-family: system-ui, Roboto, sans-serif;
+                    font-size: 13px;
+                    z-index: ${Z_INDEX - 1};
+                    box-shadow: 0 4px 16px rgba(0,0,0,0.3);
+                    line-height: 1.5;
+                    max-width: 340px;
+                    max-height: calc(100vh - 24px);
+                    overflow-y: auto;
+                    overflow-wrap: break-word;
+                    animation: powerllmHintIn 0.3s ease-out;
+                }
+                @keyframes powerllmHintIn { from { opacity: 0; transform: translateY(-10px); } to { opacity: 1; transform: translateY(0); } }
+                #powerllm-hint .hint-title { font-weight: 600; margin-bottom: 6px; }
+                #powerllm-hint .hint-text { margin-bottom: 12px; opacity: 0.95; }
+                #powerllm-hint .hint-footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+                #powerllm-hint .hint-checkbox-label { display: flex; align-items: center; gap: 6px; font-size: 11px; opacity: 0.85; cursor: pointer; user-select: none; }
+                #powerllm-hint .hint-checkbox-label input { cursor: pointer; accent-color: #fff; width: 14px; height: 14px; }
+                #powerllm-hint .hint-close {
+                    background: rgba(255,255,255,0.2);
+                    border: none;
+                    color: #fff;
+                    padding: 6px 14px;
+                    border-radius: 4px;
+                    font-size: 12px;
+                    font-weight: 500;
+                    cursor: pointer;
+                    transition: background 0.2s;
+                }
+                #powerllm-hint .hint-close:hover { background: rgba(255,255,255,0.3); }
+
+                /* Message picker + vault dialog (page level, not shadow) */
+                .msg-picker-overlay {
+                    position: fixed;
+                    inset: 0;
+                    z-index: ${Z_INDEX};
+                    background: rgba(0, 0, 0, 0.55);
+                    display: flex;
+                    align-items: center;
+                    justify-content: center;
+                }
+                @keyframes msgPickerIn { from { opacity: 0; transform: scale(0.96) translateY(6px); } to { opacity: 1; transform: none; } }
+                .msg-picker {
+                    width: min(620px, 94vw);
+                    max-height: 82vh;
+                    background: #202124;
+                    border: 1px solid #5f6368;
+                    border-radius: 10px;
+                    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
+                    box-sizing: border-box;
+                    display: flex;
+                    flex-direction: column;
+                    font-size: 12px;
+                    color: #e8eaed;
+                    font-family: system-ui, Roboto, Arial, sans-serif;
+                    animation: msgPickerIn 0.14s ease-out;
+                }
+                .msg-picker-header { padding: 10px 14px; border-bottom: 1px solid #5f6368; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+                .msg-picker-title { font-weight: 600; font-size: 13px; }
+                .msg-picker-source { color: #9aa0a6; font-style: italic; margin-left: auto; font-size: 10px; }
+                .msg-picker-tools { display: flex; gap: 6px; }
+                .msg-picker-tools button { background: transparent; border: 1px solid #5f6368; color: #8ab4f8; border-radius: 4px; padding: 2px 10px; cursor: pointer; font-size: 11px; }
+                .msg-picker-tools button:hover { border-color: #8ab4f8; }
+                .msg-picker-count { color: #9aa0a6; min-width: 90px; text-align: right; }
+                .msg-picker-list { overflow-y: auto; flex: 1; min-height: 0; padding: 4px 0; }
+                .msg-picker-list::-webkit-scrollbar { width: 10px; }
+                .msg-picker-list::-webkit-scrollbar-thumb { background: #5f6368; border-radius: 5px; }
+                .msg-picker-list::-webkit-scrollbar-thumb:hover { background: #80868b; }
+                .msg-picker-row { display: flex; align-items: center; gap: 8px; padding: 5px 14px; cursor: pointer; border-left: 3px solid transparent; user-select: none; }
+                .msg-picker-row:hover { background: #2d2e31; }
+                .msg-picker-row.in-range { background: rgba(138, 180, 248, 0.08); border-left-color: #8ab4f8; }
+                .msg-picker-row.is-start { background: rgba(52, 168, 83, 0.12); border-left-color: #34a853; }
+                .msg-picker-row.is-end { background: rgba(251, 188, 4, 0.12); border-left-color: #fbbc04; }
+                .msg-picker-row input[type="checkbox"] { accent-color: #8ab4f8; flex-shrink: 0; }
+                .msg-picker-num { color: #9aa0a6; min-width: 36px; text-align: right; font-variant-numeric: tabular-nums; flex-shrink: 0; }
+                .msg-picker-badge { font-size: 9px; font-weight: 700; letter-spacing: 0.5px; padding: 2px 6px; border-radius: 3px; flex-shrink: 0; background: #3c4043; color: #e8eaed; }
+                .msg-picker-badge.user { background: #1a73e8; color: #fff; }
+                .msg-picker-badge.response, .msg-picker-badge.model { background: #1e8e3e; color: #fff; }
+                .msg-picker-badge.thinking { background: #3c4043; color: #bdc1c6; }
+                .msg-picker-badge.code { background: #f9ab00; color: #202124; }
+                .msg-picker-text { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #e8eaed; }
+                .msg-picker-imgs { color: #9aa0a6; flex-shrink: 0; }
+                .msg-picker-se { background: transparent; border: 1px solid #5f6368; color: #9aa0a6; border-radius: 4px; font-size: 10px; padding: 1px 7px; cursor: pointer; flex-shrink: 0; }
+                .msg-picker-se:hover { border-color: #8ab4f8; color: #8ab4f8; }
+                .msg-picker-se.active-s { color: #34a853; border-color: #34a853; font-weight: 700; }
+                .msg-picker-se.active-e { color: #fbbc04; border-color: #fbbc04; font-weight: 700; }
+                .msg-picker-footer { padding: 10px 14px; border-top: 1px solid #5f6368; display: flex; align-items: center; gap: 8px; }
+                .msg-picker-hint { flex: 1; color: #9aa0a6; font-size: 11px; line-height: 1.4; }
+                .msg-picker-btn { padding: 6px 16px; border-radius: 6px; border: 1px solid #5f6368; background: transparent; color: #e8eaed; cursor: pointer; font-size: 12px; }
+                .msg-picker-btn.primary { background: #8ab4f8; border-color: #8ab4f8; color: #202124; font-weight: 600; }
+                .vault-search {
+                    flex: 1;
+                    min-width: 140px;
+                    padding: 5px 9px;
+                    background: #202124;
+                    border: 1px solid #5f6368;
+                    border-radius: 6px;
+                    color: #e8eaed;
+                    font-size: 12px;
+                    outline: none;
+                }
+                .vault-search:focus { border-color: #8ab4f8; }
+                .vault-empty { padding: 24px 16px; color: #9aa0a6; text-align: center; font-style: italic; }
+                .vault-row { display: flex; align-items: center; gap: 8px; padding: 6px 14px; border-left: 3px solid transparent; }
+                .vault-row:hover { background: #2d2e31; border-left-color: #8ab4f8; }
+
+                /* ---- v2: copy-code bars, Token HUD, branch explorer ---- */
+                .powerllm-code-wrap { position: relative; margin: 8px 0; }
+                .powerllm-code-bar { display: flex; justify-content: flex-end; align-items: center; gap: 6px; margin-bottom: -6px; }
+                .powerllm-code-label { font-size: 10px; color: #9aa0a6; margin-right: auto; font-family: ui-monospace, monospace; text-transform: lowercase; }
+                .powerllm-copy-btn { position: relative; top: -8px; background: rgba(32,33,36,0.85); border: 1px solid #5f6368; color: #e8eaed; border-radius: 4px; padding: 2px 8px; cursor: pointer; font-size: 11px; opacity: 0; transition: opacity .15s; }
+                .powerllm-code-wrap:hover .powerllm-copy-btn { opacity: 1; }
+                .powerllm-copy-btn:hover { border-color: #8ab4f8; color: #8ab4f8; }
+                .powerllm-collapsed pre { max-height: 220px; overflow: hidden; position: relative; }
+                .powerllm-expand-btn { display: block; width: 100%; background: transparent; border: 1px dashed #5f6368; color: #9aa0a6; padding: 4px; cursor: pointer; font-size: 11px; margin-top: 4px; }
+                .powerllm-expand-btn:hover { color: #8ab4f8; border-color: #8ab4f8; }
+                #powerllm-stats-hud { position: fixed; bottom: 8px; left: 8px; z-index: 2147483646; background: rgba(32,33,36,0.9); color: #e8eaed; border: 1px solid #5f6368; border-radius: 6px; padding: 4px 10px; font: 11px/1.4 ui-monospace, monospace; pointer-events: none; }
+                #powerllm-branch-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.55); z-index: 2147483647; display: flex; align-items: center; justify-content: center; }
+                #powerllm-branch-modal { width: min(92vw, 980px); height: min(88vh, 700px); background: #202124; border: 1px solid #5f6368; border-radius: 10px; display: flex; flex-direction: column; overflow: hidden; font-family: system-ui, sans-serif; color: #e8eaed; }
+                .branch-header { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-bottom: 1px solid #5f6368; }
+                .branch-header strong { font-size: 14px; }
+                .branch-sub { color: #9aa0a6; font-size: 11px; margin-left: auto; }
+                .branch-close { background: transparent; border: none; color: #9aa0a6; font-size: 16px; cursor: pointer; }
+                .branch-close:hover { color: #e8eaed; }
+                .branch-toolbar { display: flex; gap: 8px; padding: 8px 14px; border-bottom: 1px solid #5f6368; }
+                .branch-search { flex: 1; background: #101012; border: 1px solid #5f6368; border-radius: 6px; color: #e8eaed; padding: 5px 10px; font-size: 12px; outline: none; }
+                .branch-toolbar button { background: transparent; border: 1px solid #5f6368; color: #8ab4f8; border-radius: 6px; padding: 5px 12px; cursor: pointer; font-size: 12px; }
+                .branch-toolbar button:hover { border-color: #8ab4f8; }
+                .branch-panes { display: flex; flex: 1; min-height: 0; }
+                .branch-tree-pane { flex: 1; overflow-y: auto; border-right: 1px solid #5f6368; padding: 6px 0; }
+                .branch-preview-pane { flex: 1; overflow-y: auto; padding: 12px 14px; }
+                .branch-list { font-size: 12px; }
+                .branch-row { display: flex; align-items: center; gap: 6px; padding: 3px 10px 3px 8px; cursor: pointer; color: #bdc1c6; border-left: 2px solid transparent; }
+                .branch-row:hover { background: #2d2e31; }
+                .branch-row.selected { background: rgba(138,180,248,0.12); border-left-color: #8ab4f8; }
+                .branch-row.on-path { color: #e8eaed; }
+                .branch-row.muted { opacity: 0.35; }
+                .branch-row.tip { font-weight: 600; }
+                .branch-marker { color: #5f6368; width: 12px; flex-shrink: 0; }
+                .branch-row.role-user .branch-role { background: #1a73e8; }
+                .branch-row.role-model .branch-role { background: #1e8e3e; }
+                .branch-role { font-size: 9px; font-weight: 700; padding: 1px 6px; border-radius: 3px; color: #fff; flex-shrink: 0; }
+                .branch-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+                .branch-preview-hint { color: #9aa0a6; font-style: italic; padding-top: 30%; text-align: center; }
+                .branch-preview-pane pre { white-space: pre-wrap; word-break: break-word; background: #101012; border: 1px solid #3c4043; border-radius: 6px; padding: 10px; font-size: 12px; line-height: 1.5; }
+                .branch-meta { color: #9aa0a6; font-size: 11px; margin-top: 8px; }
+            `;
+        if (typeof GM_addStyle === 'function') {
+            GM_addStyle(css);
+        } else {
+            // Fallback for managers without the GM_addStyle grant (v2.2 hardening)
+            const style = document.createElement('style');
+            style.textContent = css;
+            (document.head || document.documentElement).appendChild(style);
+        }
+    }
+
+    //================================================================================
+    // SETTINGS PANEL (Shadow DOM isolated — base script design, extended)
+    //================================================================================
+
+    const PANEL_STYLES = `
+        * { box-sizing: border-box; }
+        .settings-panel {
+            position: fixed;
+            background: #2d2e30;
+            border: 1px solid #5f6368;
+            border-radius: 8px;
+            padding: 12px 16px;
+            padding-top: 28px;
+            font-family: system-ui, Roboto, sans-serif;
+            font-size: 13px;
+            color: #e8eaed;
+            box-shadow: 0 8px 16px rgba(0,0,0,0.3);
+            min-width: 250px;
+            max-width: 320px;
+            max-height: calc(100vh - 16px);
+            overflow-y: auto;
+            scrollbar-width: thin;
+            scrollbar-color: #5f6368 transparent;
+            overscroll-behavior: contain;
+            user-select: none;
+            pointer-events: auto;
+        }
+        .settings-panel::-webkit-scrollbar { width: 10px; }
+        .settings-panel::-webkit-scrollbar-track { background: transparent; }
+        .settings-panel::-webkit-scrollbar-thumb { background: #5f6368; border-radius: 5px; }
+        .settings-panel::-webkit-scrollbar-thumb:hover { background: #80868b; }
+        .settings-panel .close-button {
+            position: absolute; top: 6px; right: 6px;
+            width: 20px; height: 20px; border: none; background: transparent;
+            color: #9aa0a6; font-size: 16px; cursor: pointer;
+            display: flex; align-items: center; justify-content: center;
+            border-radius: 4px; padding: 0; line-height: 1;
+        }
+        .settings-panel .close-button:hover { background: #5f6368; color: #e8eaed; }
+        .settings-panel label { display: flex; align-items: center; gap: 10px; padding: 6px 0; cursor: pointer; user-select: none; }
+        .settings-panel label:hover { color: #8ab4f8; }
+        .settings-panel input[type="checkbox"] { width: 16px; height: 16px; cursor: pointer; accent-color: #8ab4f8; }
+        .settings-panel input[type="radio"] { width: 14px; height: 14px; cursor: pointer; accent-color: #8ab4f8; margin: 0; }
+        .settings-panel input[type="number"], .settings-panel input[type="text"], .settings-panel select {
+            width: 100%;
+            padding: 4px 6px;
+            background: #202124;
+            border: 1px solid #5f6368;
+            border-radius: 4px;
+            color: #e8eaed;
+            font-size: 12px;
+            font-family: inherit;
+        }
+        .settings-panel input[type="number"]:disabled { opacity: 0.4; }
+        .settings-panel input:focus, .settings-panel select:focus { outline: none; border-color: #8ab4f8; }
+        .settings-panel .section-title {
+            font-size: 11px; color: #9aa0a6; text-transform: uppercase; letter-spacing: 0.5px;
+            margin-bottom: 8px; padding-bottom: 4px; border-bottom: 1px solid #5f6368;
+            margin-top: 4px;
+        }
+        .settings-panel .sub-option { padding-left: 26px; font-size: 12px; color: #bdc1c6; }
+        .settings-panel .separator { height: 1px; background: #5f6368; margin: 12px 0; }
+        .settings-panel .radio-row { display: flex; align-items: center; gap: 10px; padding: 5px 0; cursor: pointer; user-select: none; }
+        .settings-panel .range-row { display: flex; align-items: center; gap: 8px; padding: 6px 0 2px 0; color: #bdc1c6; font-size: 12px; transition: opacity 0.2s ease; }
+        .settings-panel .range-row span { white-space: nowrap; }
+        .settings-panel .range-row input { width: 54px; }
+        .settings-panel .info-label { font-size: 11px; color: #9aa0a6; padding: 4px 0 2px 0; font-style: italic; line-height: 1.4; }
+        .settings-panel .pick-btn {
+            width: 100%; margin-top: 6px; padding: 6px 10px; background: transparent;
+            border: 1px dashed #5f6368; border-radius: 6px; color: #8ab4f8;
+            font-size: 12px; cursor: pointer; text-align: center;
+        }
+        .settings-panel .pick-btn:hover { border-color: #8ab4f8; }
+        .settings-panel .action-btn {
+            width: 100%; margin-top: 8px; padding: 8px 12px; background: transparent;
+            border: 1px solid #5f6368; border-radius: 6px; color: #8ab4f8;
+            font-size: 12px; font-weight: 500; text-align: center; cursor: pointer;
+            transition: all 0.2s ease; font-family: inherit;
+        }
+        .settings-panel .action-btn:hover { background: #3c4043; border-color: #8ab4f8; }
+        .settings-panel .action-btn.danger { color: #ea4335; }
+        .settings-panel .action-btn.danger:hover { border-color: #ea4335; }
+        .settings-panel .toggle-container { display: flex; align-items: center; justify-content: center; gap: 12px; padding: 8px 0 4px 0; }
+        .settings-panel .toggle-label { font-size: 12px; color: #9aa0a6; font-weight: 500; transition: color 0.2s ease; cursor: pointer; }
+        .settings-panel .toggle-label.active { color: #8ab4f8; font-weight: 600; }
+        .settings-panel .toggle-switch { position: relative; width: 44px; height: 22px; background: #5f6368; border-radius: 11px; cursor: pointer; transition: background 0.2s ease; }
+        .settings-panel .toggle-switch::after {
+            content: ''; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px;
+            background: #e8eaed; border-radius: 50%; transition: transform 0.2s ease;
+        }
+        .settings-panel .toggle-switch.dom::after { transform: translateX(22px); }
+        .settings-panel .toggle-switch:hover { background: #6f7378; }
+        .settings-panel .fmt-row { display: flex; gap: 6px; flex-wrap: wrap; padding: 4px 0; }
+        .settings-panel .fmt-chip {
+            padding: 4px 10px; border: 1px solid #5f6368; border-radius: 14px;
+            background: transparent; color: #bdc1c6; font-size: 11px; cursor: pointer; font-family: inherit;
+        }
+        .settings-panel .fmt-chip.active { background: #8ab4f8; border-color: #8ab4f8; color: #202124; font-weight: 600; }
+        .settings-panel .fmt-chip:hover:not(.active) { border-color: #8ab4f8; color: #8ab4f8; }
+    `;
+
+    const SettingsPanel = {
+        shadowHost: null,
+        shadowRoot: null,
+        panel: null,
+        isOpen: false,
+        checkboxRefs: {},
+        radioRefs: {},
+        rangeFromInput: null,
+        rangeToInput: null,
+        rangeInfoLabel: null,
+        rangeSelectedLabel: null,
+        rangeRowElement: null,
+        pickButtonElement: null,
+        toggleSwitch: null,
+        toggleLabelXHR: null,
+        toggleLabelDOM: null,
+        closeHandler: null,
+        escapeHandler: null,
+        filenameInput: null,
+        fmtChipRefs: {},
+
+        init() {
+            if (this.shadowHost) return;
+
+            this.shadowHost = document.createElement('div');
+            this.shadowHost.id = 'powerllm-settings-host';
+            Object.assign(this.shadowHost.style, {
+                position: 'fixed',
+                top: '0',
+                left: '0',
+                width: '0',
+                height: '0',
+                overflow: 'visible',
+                zIndex: Z_INDEX.toString(),
+                pointerEvents: 'none'
+            });
+
+            this.shadowRoot = this.shadowHost.attachShadow({ mode: 'closed' });
+
+            const style = document.createElement('style');
+            style.textContent = PANEL_STYLES;
+            this.shadowRoot.appendChild(style);
+
+            this.panel = document.createElement('div');
+            this.panel.className = 'settings-panel';
+            this.panel.style.display = 'none';
+
+            const closeButton = document.createElement('button');
+            closeButton.className = 'close-button';
+            closeButton.textContent = '✕';
+            closeButton.addEventListener('click', (e) => {
+                e.stopPropagation();
+                this.hide();
+            });
+            this.panel.appendChild(closeButton);
+
+            //===============================================================
+            // FORMAT (chips)
+            //===============================================================
+            const fmtTitle = document.createElement('div');
+            fmtTitle.className = 'section-title';
+            fmtTitle.textContent = '📤 Export Format';
+            this.panel.appendChild(fmtTitle);
+
+            const fmtRow = document.createElement('div');
+            fmtRow.className = 'fmt-row';
+            const FORMATS = [
+                ['md', 'Markdown'], ['json', 'JSON'], ['jsonl', 'JSONL'], ['sharegpt', 'ShareGPT'], ['alpaca', 'Alpaca'],
+                ['txt', 'TXT'], ['csv', 'CSV'], ['html', 'HTML'], ['pdf', 'PDF'], ['zip', 'ZIP']
+            ];
+            FORMATS.forEach(([value, label]) => {
+                const chip = document.createElement('button');
+                chip.type = 'button';
+                chip.className = 'fmt-chip' + (CONFIG.FORMAT === value ? ' active' : '');
+                chip.textContent = label;
+                chip.dataset.fmt = value;
+                chip.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    CONFIG.FORMAT = value;
+                    saveSettings();
+                    this.updateFormatChips();
+                });
+                fmtRow.appendChild(chip);
+                this.fmtChipRefs[value] = chip;
+            });
+            this.panel.appendChild(fmtRow);
+
+            //===============================================================
+            // EXPORT OPTIONS
+            //===============================================================
+            const optionsTitle = document.createElement('div');
+            optionsTitle.className = 'section-title';
+            optionsTitle.textContent = '🧩 Export Options';
+            this.panel.appendChild(optionsTitle);
+
+            const createCheckbox = (id, label, configKey, isSubOption = false) => {
+                const wrapper = document.createElement('label');
+                if (isSubOption) wrapper.classList.add('sub-option');
+
+                const checkbox = document.createElement('input');
+                checkbox.type = 'checkbox';
+                checkbox.id = id;
+                checkbox.checked = !!CONFIG[configKey];
+
+                checkbox.addEventListener('change', (e) => {
+                    e.stopPropagation();
+                    CONFIG[configKey] = checkbox.checked;
+                    saveSettings();
+                    this.updateCheckboxStates();
+                });
+
+                wrapper.appendChild(checkbox);
+                wrapper.appendChild(document.createTextNode(label));
+
+                return { wrapper, checkbox };
+            };
+
+            this.checkboxRefs = {
+                userCheck: createCheckbox('exp-user', 'Include User Messages', 'INCLUDE_USER'),
+                modelCheck: createCheckbox('exp-model', 'Include Model Responses', 'INCLUDE_MODEL'),
+                thinkingCheck: createCheckbox('exp-thinking', 'Include Thinking', 'INCLUDE_THINKING', true),
+                collapsibleCheck: createCheckbox('exp-collapsible-thinking', 'Collapsible Thinking', 'COLLAPSIBLE_THINKING', true),
+                codeExecCheck: createCheckbox('exp-code-exec', 'Include Code Execution', 'INCLUDE_CODE_EXECUTION'),
+                collapsibleCodeCheck: createCheckbox('exp-collapsible-code', 'Collapsible Code', 'COLLAPSIBLE_CODE_EXECUTION', true),
+                collapsibleResultCheck: createCheckbox('exp-collapsible-result', 'Collapsible Result', 'COLLAPSIBLE_CODE_RESULT', true),
+                imagesCheck: createCheckbox('exp-images', 'Include Images', 'INCLUDE_IMAGES'),
+                embedCheck: createCheckbox('exp-images-embed', 'Embed as Data URLs', 'IMAGE_EMBED', true),
+                systemCheck: createCheckbox('exp-system', 'Include System Prompt', 'INCLUDE_SYSTEM_PROMPT'),
+                yamlCheck: createCheckbox('exp-yaml', 'YAML Front Matter', 'YAML_FRONTMATTER'),
+                tocCheck: createCheckbox('exp-toc', 'Table of Contents', 'TOC'),
+                bttCheck: createCheckbox('exp-btt', 'Back-to-Top Links', 'BACK_TO_TOP'),
+                turnNumbersCheck: createCheckbox('exp-turnnumbers', 'Turn Numbers [#n]', 'TURN_NUMBERS'),
+                timestampCheck: createCheckbox('exp-timestamp', 'Timestamps', 'TIMESTAMP'),
+                emojiCheck: createCheckbox('exp-emoji', 'Role Emojis (👤/🤖)', 'ROLE_EMOJI'),
+                stripEmojiCheck: createCheckbox('exp-striji', 'Strip Emojis (strict)', 'STRIP_EMOJI')
+            };
+
+            Object.values(this.checkboxRefs).forEach(ref => this.panel.appendChild(ref.wrapper));
+
+            //===============================================================
+            // FILENAME TEMPLATE (RevivalStack)
+            //===============================================================
+            const fileSeparator = document.createElement('div');
+            fileSeparator.className = 'separator';
+            this.panel.appendChild(fileSeparator);
+
+            const fileTitle = document.createElement('div');
+            fileTitle.className = 'section-title';
+            fileTitle.textContent = '🏷️ Filename Template';
+            this.panel.appendChild(fileTitle);
+
+            this.filenameInput = document.createElement('input');
+            this.filenameInput.type = 'text';
+            this.filenameInput.value = CONFIG.FILENAME_TEMPLATE;
+            this.filenameInput.placeholder = '{title}_{date}';
+            this.filenameInput.addEventListener('change', () => {
+                CONFIG.FILENAME_TEMPLATE = this.filenameInput.value || '{title}_{date}';
+                saveSettings();
+            });
+            this.panel.appendChild(this.filenameInput);
+
+            const fileHint = document.createElement('div');
+            fileHint.className = 'info-label';
+            fileHint.textContent = 'Placeholders: {platform} {title} {timestamp} {timestampLocal} {tags} {tag1}..{tag9}';
+            this.panel.appendChild(fileHint);
+
+            //===============================================================
+            // MESSAGE RANGE (v4.0/v4.1)
+            //===============================================================
+            const rangeSeparator = document.createElement('div');
+            rangeSeparator.className = 'separator';
+            this.panel.appendChild(rangeSeparator);
+
+            const rangeTitle = document.createElement('div');
+            rangeTitle.className = 'section-title';
+            rangeTitle.textContent = '✂️ Message Range';
+            this.panel.appendChild(rangeTitle);
+
+            const createRadio = (id, label, value) => {
+                const wrapper = document.createElement('label');
+                wrapper.className = 'radio-row';
+
+                const radio = document.createElement('input');
+                radio.type = 'radio';
+                radio.name = 'powerllm-range-mode';
+                radio.id = id;
+                radio.checked = CONFIG.RANGE_MODE === value;
+
+                radio.addEventListener('change', (e) => {
+                    e.stopPropagation();
+                    CONFIG.RANGE_MODE = value;
+                    saveSettings();
+                    this.updateRangeStates();
+                });
+
+                wrapper.appendChild(radio);
+                wrapper.appendChild(document.createTextNode(label));
+
+                return { wrapper, radio };
+            };
+
+            this.radioRefs = {
+                full: createRadio('range-full', 'Full conversation', 'all'),
+                custom: createRadio('range-custom', 'Custom range (From–To)', 'custom'),
+                specific: createRadio('range-specific', 'Specific messages (pick list)', 'specific')
+            };
+            this.panel.appendChild(this.radioRefs.full.wrapper);
+            this.panel.appendChild(this.radioRefs.custom.wrapper);
+            this.panel.appendChild(this.radioRefs.specific.wrapper);
+
+            const rangeRow = document.createElement('div');
+            rangeRow.className = 'range-row';
+
+            const fromLabel = document.createElement('span');
+            fromLabel.textContent = 'From';
+            this.rangeFromInput = document.createElement('input');
+            this.rangeFromInput.type = 'number';
+            this.rangeFromInput.min = '1';
+            this.rangeFromInput.placeholder = '1';
+
+            const toLabel = document.createElement('span');
+            toLabel.textContent = 'To';
+            this.rangeToInput = document.createElement('input');
+            this.rangeToInput.type = 'number';
+            this.rangeToInput.min = '1';
+            this.rangeToInput.placeholder = 'last';
+
+            rangeRow.appendChild(fromLabel);
+            rangeRow.appendChild(this.rangeFromInput);
+            rangeRow.appendChild(toLabel);
+            rangeRow.appendChild(this.rangeToInput);
+            this.panel.appendChild(rangeRow);
+            this.rangeRowElement = rangeRow;
+
+            const pickBtn = document.createElement('button');
+            pickBtn.type = 'button';
+            pickBtn.className = 'pick-btn';
+            pickBtn.textContent = 'Pick messages…';
+            pickBtn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                this.openMessagePicker();
+            });
+            this.panel.appendChild(pickBtn);
+            this.pickButtonElement = pickBtn;
+
+            this.rangeFromInput.addEventListener('change', () => {
+                const v = parseInt(this.rangeFromInput.value, 10);
+                CONFIG.RANGE_START = Number.isFinite(v) && v >= 1 ? v : 1;
+                this.rangeFromInput.value = CONFIG.RANGE_START;
+                const endVal = parseInt(CONFIG.RANGE_END, 10);
+                if (Number.isFinite(endVal) && endVal < CONFIG.RANGE_START) {
+                    CONFIG.RANGE_END = CONFIG.RANGE_START;
+                    this.rangeToInput.value = CONFIG.RANGE_END;
+                }
+                saveSettings();
+            });
+
+            this.rangeToInput.addEventListener('change', () => {
+                const v = parseInt(this.rangeToInput.value, 10);
+                CONFIG.RANGE_END = Number.isFinite(v) && v >= 1 ? v : 0;
+                this.rangeToInput.value = CONFIG.RANGE_END > 0 ? CONFIG.RANGE_END : '';
+                saveSettings();
+            });
+
+            this.rangeInfoLabel = document.createElement('div');
+            this.rangeInfoLabel.className = 'info-label';
+            this.panel.appendChild(this.rangeInfoLabel);
+
+            this.rangeSelectedLabel = document.createElement('div');
+            this.rangeSelectedLabel.className = 'info-label';
+            this.panel.appendChild(this.rangeSelectedLabel);
+
+            //===============================================================
+            // EXTRACTION METHOD (AI Studio only)
+            //===============================================================
+            if (IS_AISTUDIO) {
+                const methodSeparator = document.createElement('div');
+                methodSeparator.className = 'separator';
+                this.panel.appendChild(methodSeparator);
+
+                const methodTitle = document.createElement('div');
+                methodTitle.className = 'section-title';
+                methodTitle.textContent = '⛏️ Extraction Method';
+                this.panel.appendChild(methodTitle);
+
+                const toggleContainer = document.createElement('div');
+                toggleContainer.className = 'toggle-container';
+
+                this.toggleLabelXHR = document.createElement('span');
+                this.toggleLabelXHR.className = 'toggle-label';
+                this.toggleLabelXHR.textContent = 'XHR';
+                this.toggleLabelXHR.addEventListener('click', () => this.setExtractionMode('xhr'));
+
+                this.toggleSwitch = document.createElement('div');
+                this.toggleSwitch.className = 'toggle-switch';
+                this.toggleSwitch.addEventListener('click', () => {
+                    const newMode = CONFIG.EXTRACTION_MODE === 'xhr' ? 'dom' : 'xhr';
+                    this.setExtractionMode(newMode);
+                });
+
+                this.toggleLabelDOM = document.createElement('span');
+                this.toggleLabelDOM.className = 'toggle-label';
+                this.toggleLabelDOM.textContent = 'DOM';
+                this.toggleLabelDOM.addEventListener('click', () => this.setExtractionMode('dom'));
+
+                toggleContainer.appendChild(this.toggleLabelXHR);
+                toggleContainer.appendChild(this.toggleSwitch);
+                toggleContainer.appendChild(this.toggleLabelDOM);
+                this.panel.appendChild(toggleContainer);
+
+                const methodHint = document.createElement('div');
+                methodHint.className = 'info-label';
+                methodHint.textContent = 'XHR: instant capture via network (recommended) · DOM: scrolls through UI to extract (fallback)';
+                this.panel.appendChild(methodHint);
+            }
+
+            //===============================================================
+            // TURBO (AI Studio legacy fast path — full controls live in QOL section)
+            //===============================================================
+            if (IS_AISTUDIO) {
+                const collapseBtn = document.createElement('button');
+                collapseBtn.type = 'button';
+                collapseBtn.className = 'action-btn';
+                collapseBtn.textContent = '▼ Collapse All Code';
+                collapseBtn.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    const c = collapseAllCode();
+                    showToast(`Collapsed ${c} code block(s).`, 'info');
+                });
+                this.panel.appendChild(collapseBtn);
+            }
+
+            //===============================================================
+            // QOL FEATURES (v2)
+            //===============================================================
+            const qolSeparator = document.createElement('div');
+            qolSeparator.className = 'separator';
+            this.panel.appendChild(qolSeparator);
+
+            const qolTitle = document.createElement('div');
+            qolTitle.className = 'section-title';
+            qolTitle.textContent = '🎛️ QOL & Performance';
+            this.panel.appendChild(qolTitle);
+
+            const mkQol = (id, label, cfgKey, onChange) => {
+                const ref = createCheckbox(id, label, cfgKey);
+                if (onChange) ref.checkbox.addEventListener('change', () => onChange(ref.checkbox.checked));
+                this.panel.appendChild(ref.wrapper);
+                return ref;
+            };
+
+            this.checkboxRefs.autoPinCheck = mkQol('exp-autopin', 'AutoPin (stick to bottom)', 'AUTOPIN', (v) => { if (v) AutoPin.start(); else AutoPin.stop(); });
+            this.checkboxRefs.copyCodeCheck = mkQol('exp-copycode', 'Copy buttons on code blocks', 'COPY_CODE', (v) => { if (v) CopyCode.start(); else CopyCode.stop(); });
+            this.checkboxRefs.autoCollapseCheck = mkQol('exp-autocollapse', 'Auto-collapse long code', 'AUTO_COLLAPSE_CODE');
+            this.checkboxRefs.wideCheck = mkQol('exp-wide', 'Wide mode (CSS)', 'WIDE_MODE', (v) => { if (v) WideMode.enable(); else WideMode.disable(); });
+            this.checkboxRefs.zenCheck = mkQol('exp-zen', 'Zen mode (hide sidebars)', 'ZEN_MODE', (v) => { if (v) ZenMode.enable(); else ZenMode.disable(); });
+            this.checkboxRefs.keepAliveCheck = mkQol('exp-keepalive', 'Keep-alive heartbeat', 'KEEP_ALIVE', (v) => { if (v) KeepAlive.start(); else KeepAlive.stop(); });
+            this.checkboxRefs.autoContinueCheck = mkQol('exp-autocontinue', 'Auto-continue generation', 'AUTO_CONTINUE', (v) => { if (v) AutoContinue.start(); else AutoContinue.stop(); });
+            this.checkboxRefs.tokenHudCheck = mkQol('exp-tokenhud', 'Token HUD (stats strip)', 'TOKEN_HUD', (v) => { if (v) StatsHUD.start(); else StatsHUD.stop(); });
+            // v2.5 QOL pack (deep-research round 3) — reload page to fully apply
+            this.checkboxRefs.inputAutogrowCheck = mkQol('exp-autogrow', 'Input auto-grow', 'INPUT_AUTOGROW');
+            this.checkboxRefs.draftGuardCheck = mkQol('exp-draftguard', 'Draft guard (save unsent input)', 'DRAFT_GUARD');
+            this.checkboxRefs.scrollGuardCheck = mkQol('exp-scrollguard', 'Scroll guard (no hijack while reading)', 'SCROLL_GUARD');
+            this.checkboxRefs.jumpBottomCheck = mkQol('exp-jumpbottom', 'Jump-to-bottom pill + End key', 'JUMP_BOTTOM');
+            this.checkboxRefs.niceScrollCheck = mkQol('exp-nicescroll', 'De-hijack scroll-snap', 'NICE_SCROLL');
+            this.checkboxRefs.inputFocusCheck = mkQol('exp-inputfocus', 'Refocus input after response', 'INPUT_FOCUS');
+            this.checkboxRefs.promptHistoryCheck = mkQol('exp-prompthistory', 'Prompt history (Up in empty input)', 'PROMPT_HISTORY');
+            this.checkboxRefs.enterSendCheck = mkQol('exp-entersend', 'Enter sends (off = Ctrl+Enter)', 'ENTER_SEND');
+            // v2.6 QOL (deep-research 4)
+            this.checkboxRefs.soundCompleteCheck = mkQol('exp-soundcomplete', 'Sound when response completes', 'SOUND_ON_COMPLETE', (v) => { CONFIG.SOUND_ON_COMPLETE = v; saveSettings(); });
+            this.checkboxRefs.streamingGuardCheck = mkQol('exp-streamguard', 'Warn before exporting mid-stream', 'STREAMING_GUARD');
+            this.checkboxRefs.claudeQuotaCheck = mkQol('exp-claudequota', 'Claude quota bar (5h/week)', 'CLAUDE_QUOTA_BAR', (v) => { if (v) ClaudeQuotaBar.start(); else ClaudeQuotaBar.stop(); });
+            this.checkboxRefs.dsUsageCheck = mkQol('exp-dsusage', 'DeepSeek real token usage', 'DEEPSEEK_TOKEN_USAGE', (v) => { if (v) DeepSeekUsage.start(); else DeepSeekUsage.stop(); });
+
+            // Turbo (v2: all platforms) — moved out of the AI Studio-only block
+            const turboCheck = createCheckbox('exp-turbo', 'Turbo (virtualize long chats)', 'TURBO_ENABLED', false);
+            turboCheck.checkbox.addEventListener('change', (e) => {
+                if (IS_AISTUDIO) {
+                    Turbo.enabled = e.target.checked;
+                    if (Turbo.enabled) Turbo.attachObserver(); else Turbo.restoreFullDOM();
+                } else {
+                    GenericTurbo.setEnabled(e.target.checked);
+                }
+            });
+            this.checkboxRefs.turboCheck = turboCheck;
+            this.panel.appendChild(turboCheck.wrapper);
+
+            const turboInfo = document.createElement('div');
+            turboInfo.className = 'info-label';
+            turboInfo.textContent = 'Hides old turns to keep long chats fast. Exports stay complete: pruning pauses during export, and pruned turns are archived (Shadow Store) and merged back in. A restore chip appears above the download button.';
+            this.panel.appendChild(turboInfo);
+
+            const turboMaxRow = document.createElement('div');
+            turboMaxRow.className = 'range-row';
+            const turboMaxLabel = document.createElement('span');
+            turboMaxLabel.textContent = 'Max visible';
+            const turboMaxInput = document.createElement('input');
+            turboMaxInput.type = 'number';
+            turboMaxInput.min = '5';
+            turboMaxInput.value = CONFIG.TURBO_MAX_VISIBLE;
+            turboMaxInput.addEventListener('change', () => {
+                const v = parseInt(turboMaxInput.value, 10);
+                CONFIG.TURBO_MAX_VISIBLE = Number.isFinite(v) && v >= 5 ? v : 35;
+                Turbo.BASE_MAX_VISIBLE = CONFIG.TURBO_MAX_VISIBLE;
+                Turbo.MAX_VISIBLE = CONFIG.TURBO_MAX_VISIBLE;
+                GenericTurbo.BASE_MAX_VISIBLE = CONFIG.TURBO_MAX_VISIBLE;
+                GenericTurbo.MAX_VISIBLE = CONFIG.TURBO_MAX_VISIBLE;
+                saveSettings();
+                Turbo.optimizeDOM();
+                GenericTurbo.optimizeDOM();
+            });
+            turboMaxRow.appendChild(turboMaxLabel);
+            turboMaxRow.appendChild(turboMaxInput);
+            this.panel.appendChild(turboMaxRow);
+
+            const turboRestoreBtn = document.createElement('button');
+            turboRestoreBtn.type = 'button';
+            turboRestoreBtn.className = 'action-btn';
+            turboRestoreBtn.textContent = '⬆ Restore All Turns';
+            turboRestoreBtn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                if (IS_AISTUDIO) {
+                    Turbo.restoreFullDOM();
+                } else {
+                    GenericTurbo.restoreFullDOM();
+                }
+                showToast('All turns restored.', 'success');
+            });
+            this.panel.appendChild(turboRestoreBtn);
+
+            //===============================================================
+            // BRANCH EXPLORER (v2)
+            //===============================================================
+            if (['claude', 'chatgpt'].includes(PLATFORM.id)) {
+                const branchBtn = document.createElement('button');
+                branchBtn.type = 'button';
+                branchBtn.className = 'action-btn';
+                branchBtn.textContent = '🌳 Branch Explorer (Alt+B)';
+                branchBtn.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    this.hide();
+                    openBranchExplorer();
+                });
+                this.panel.appendChild(branchBtn);
+            }
+
+            //===============================================================
+            // NOTEBOOKLM ARTIFACTS (v2)
+            //===============================================================
+            if (PLATFORM.id === 'notebooklm') {
+                const nbSep = document.createElement('div');
+                nbSep.className = 'separator';
+                this.panel.appendChild(nbSep);
+                const nbTitle = document.createElement('div');
+                nbTitle.className = 'section-title';
+                nbTitle.textContent = '📓 NotebookLM Artifacts';
+                this.panel.appendChild(nbTitle);
+                this.checkboxRefs.nblmArtifactsCheck = createCheckbox('exp-nblm-artifacts', 'Include Studio artifacts', 'NBLM_ARTIFACTS');
+                this.panel.appendChild(this.checkboxRefs.nblmArtifactsCheck.wrapper);
+                this.checkboxRefs.nblmSourcesCheck = createCheckbox('exp-nblm-sources', 'Include source list', 'NBLM_SOURCE_LIST');
+                this.panel.appendChild(this.checkboxRefs.nblmSourcesCheck.wrapper);
+            }
+
+            //===============================================================
+            // WATCH MODE + VAULT (Loominary style)
+            //===============================================================
+            const watchSeparator = document.createElement('div');
+            watchSeparator.className = 'separator';
+            this.panel.appendChild(watchSeparator);
+
+            const watchTitle = document.createElement('div');
+            watchTitle.className = 'section-title';
+            watchTitle.textContent = '👁️ Watch Mode & Vault';
+            this.panel.appendChild(watchTitle);
+
+            const watchCheck = createCheckbox('exp-watch', 'Watch Mode (record versions)', 'WATCH_MODE');
+            watchCheck.checkbox.addEventListener('change', (e) => {
+                if (CONFIG.WATCH_MODE) Watch.start(); else Watch.stop();
+            });
+            this.checkboxRefs.watchCheck = watchCheck;
+            this.panel.appendChild(watchCheck.wrapper);
+
+            const vaultBtn = document.createElement('button');
+            vaultBtn.type = 'button';
+            vaultBtn.className = 'action-btn';
+            vaultBtn.textContent = '🗄 Open Vault';
+            vaultBtn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                openVaultDialog();
+            });
+            this.panel.appendChild(vaultBtn);
+
+            const snapshotBtn = document.createElement('button');
+            snapshotBtn.type = 'button';
+            snapshotBtn.className = 'action-btn';
+            snapshotBtn.textContent = '📸 Snapshot Now';
+            snapshotBtn.addEventListener('click', async (e) => {
+                e.stopPropagation();
+                await Watch.takeSnapshot('manual');
+                showToast('Snapshot archived to Vault.', 'success');
+            });
+            this.panel.appendChild(snapshotBtn);
+
+            //===============================================================
+            // ACTIONS (v4.0)
+            //===============================================================
+            const actionsSeparator = document.createElement('div');
+            actionsSeparator.className = 'separator';
+            this.panel.appendChild(actionsSeparator);
+
+            const actionsTitle = document.createElement('div');
+            actionsTitle.className = 'section-title';
+            actionsTitle.textContent = '⚡ Actions';
+            this.panel.appendChild(actionsTitle);
+
+            const copyBtn = document.createElement('button');
+            copyBtn.className = 'action-btn';
+            copyBtn.textContent = '⧉ Copy Markdown';
+            copyBtn.title = 'Build the export (honors range & options) and copy it to the clipboard';
+            copyBtn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                copyExportMarkdown();
+                this.hide();
+            });
+            this.panel.appendChild(copyBtn);
+
+            const jsonBtn = document.createElement('button');
+            jsonBtn.className = 'action-btn';
+            jsonBtn.textContent = '⤓ Export JSON';
+            jsonBtn.title = 'Download the structured conversation as JSON';
+            jsonBtn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                exportConversationJSON();
+                this.hide();
+            });
+            this.panel.appendChild(jsonBtn);
+
+            const resetBtn = document.createElement('button');
+            resetBtn.className = 'action-btn danger';
+            resetBtn.textContent = '↺ Reset All Settings';
+            resetBtn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                CONFIG = JSON.parse(JSON.stringify(DEFAULT_CONFIG));
+                saveSettings();
+                this.hide();
+                showToast('Settings reset to defaults. Reopen the panel.', 'info');
+            });
+            this.panel.appendChild(resetBtn);
+
+            this.shadowRoot.appendChild(this.panel);
+            document.body.appendChild(this.shadowHost);
+
+            this.panel.addEventListener('mousedown', (e) => e.stopPropagation());
+            this.panel.addEventListener('mouseup', (e) => e.stopPropagation());
+            this.panel.addEventListener('click', (e) => e.stopPropagation());
+            this.panel.addEventListener('pointerdown', (e) => e.stopPropagation());
+            this.panel.addEventListener('pointerup', (e) => e.stopPropagation());
+
+            this.updateCheckboxStates();
+            this.updateRangeStates();
+            this.updateFormatChips();
+            if (IS_AISTUDIO) this.updateToggleState();
+        },
+
+        updateFormatChips() {
+            Object.entries(this.fmtChipRefs).forEach(([value, chip]) => {
+                chip.classList.toggle('active', CONFIG.FORMAT === value);
+            });
+        },
+
+        setExtractionMode(mode) {
+            CONFIG.EXTRACTION_MODE = mode;
+            saveSettings();
+            this.updateToggleState();
+            log(`Extraction mode set to: ${mode.toUpperCase()}`, 'info');
+        },
+
+        updateToggleState() {
+            if (!this.toggleSwitch || !this.toggleLabelXHR || !this.toggleLabelDOM) return;
+            if (CONFIG.EXTRACTION_MODE === 'xhr') {
+                this.toggleSwitch.classList.remove('dom');
+                this.toggleLabelXHR.classList.add('active');
+                this.toggleLabelDOM.classList.remove('active');
+            } else {
+                this.toggleSwitch.classList.add('dom');
+                this.toggleLabelXHR.classList.remove('active');
+                this.toggleLabelDOM.classList.add('active');
+            }
+        },
+
+        async openMessagePicker() {
+            const built = await captureCurrentConversation(false);
+            if (built.error) {
+                showToast(built.error.replace(/\n/g, ' '), 'warn');
+                return;
+            }
+            openMessagePickerDialog(built.conv, (result) => this.applyPickerResult(result));
+        },
+
+        applyPickerResult(result) {
+            CONFIG.RANGE_MODE = result.mode;
+            if (result.mode === 'custom') {
+                CONFIG.RANGE_START = result.start;
+                CONFIG.RANGE_END = result.end;
+                CONFIG.RANGE_IDS = [];
+                if (this.rangeFromInput) this.rangeFromInput.value = String(result.start);
+                if (this.rangeToInput) this.rangeToInput.value = String(result.end);
+            } else {
+                CONFIG.RANGE_IDS = result.ids.slice();
+                if (this.rangeFromInput) this.rangeFromInput.value = '';
+                if (this.rangeToInput) this.rangeToInput.value = '';
+            }
+            saveSettings();
+            this.updateRangeStates();
+        },
+
+        updateRangeStates() {
+            if (!this.radioRefs.full || !this.radioRefs.specific || !this.rangeFromInput || !this.rangeInfoLabel) return;
+
+            const mode = CONFIG.RANGE_MODE;
+            const isCustom = mode === 'custom';
+            const isSpecific = mode === 'specific';
+
+            this.radioRefs.full.radio.checked = mode === 'all';
+            this.radioRefs.custom.radio.checked = isCustom;
+            this.radioRefs.specific.radio.checked = isSpecific;
+
+            this.rangeFromInput.disabled = !isCustom;
+            this.rangeToInput.disabled = !isCustom;
+            if (this.rangeRowElement) this.rangeRowElement.style.opacity = isCustom ? '1' : '0.5';
+            if (this.pickButtonElement) this.pickButtonElement.style.opacity = (isCustom || isSpecific) ? '1' : '0.5';
+
+            if (this.rangeSelectedLabel) {
+                this.rangeSelectedLabel.textContent = isSpecific
+                    ? `Selected: ${CONFIG.RANGE_IDS.length} message(s)${CONFIG.RANGE_IDS.length ? ` (${compressIndices(CONFIG.RANGE_IDS)})` : ''}`
+                    : '';
+            }
+
+            const info = detectMessageCount();
+            this.rangeInfoLabel.textContent = `Detected: ${info.count} messages (${info.source})`;
+        },
+
+        updateCheckboxStates() {
+            const refs = this.checkboxRefs;
+            if (!refs.modelCheck || !refs.thinkingCheck) return;
+
+            refs.thinkingCheck.checkbox.disabled = !CONFIG.INCLUDE_MODEL;
+            refs.thinkingCheck.wrapper.style.opacity = CONFIG.INCLUDE_MODEL ? '1' : '0.5';
+            if (!CONFIG.INCLUDE_MODEL) {
+                CONFIG.INCLUDE_THINKING = false;
+                refs.thinkingCheck.checkbox.checked = false;
+                saveSettings();
+            }
+
+            if (refs.collapsibleCheck) {
+                refs.collapsibleCheck.checkbox.disabled = !CONFIG.INCLUDE_THINKING;
+                refs.collapsibleCheck.wrapper.style.opacity = CONFIG.INCLUDE_THINKING ? '1' : '0.5';
+            }
+
+            if (refs.codeExecCheck) {
+                refs.codeExecCheck.checkbox.disabled = !CONFIG.INCLUDE_MODEL;
+                refs.codeExecCheck.wrapper.style.opacity = CONFIG.INCLUDE_MODEL ? '1' : '0.5';
+                if (!CONFIG.INCLUDE_MODEL) {
+                    CONFIG.INCLUDE_CODE_EXECUTION = false;
+                    refs.codeExecCheck.checkbox.checked = false;
+                    saveSettings();
+                }
+            }
+
+            if (refs.collapsibleCodeCheck) {
+                refs.collapsibleCodeCheck.checkbox.disabled = !CONFIG.INCLUDE_CODE_EXECUTION;
+                refs.collapsibleCodeCheck.wrapper.style.opacity = CONFIG.INCLUDE_CODE_EXECUTION ? '1' : '0.5';
+            }
+
+            if (refs.collapsibleResultCheck) {
+                refs.collapsibleResultCheck.checkbox.disabled = !CONFIG.INCLUDE_CODE_EXECUTION;
+                refs.collapsibleResultCheck.wrapper.style.opacity = CONFIG.INCLUDE_CODE_EXECUTION ? '1' : '0.5';
+            }
+
+            if (refs.imagesCheck && refs.embedCheck) {
+                refs.embedCheck.checkbox.disabled = !CONFIG.INCLUDE_IMAGES;
+                refs.embedCheck.wrapper.style.opacity = CONFIG.INCLUDE_IMAGES ? '1' : '0.5';
+            }
+        },
+
+        // v2.5.1: called by every Tampermonkey-menu toggle so an OPEN panel
+        // re-syncs live instead of going stale (three-surface sync fix).
+        refreshIfOpen() {
+            if (!this.isOpen) return;
+            try { this.show(this.anchor || document.getElementById('powerllm-fab')); } catch (e) {}
+        },
+
+        show(anchorElement) {
+            if (!this.shadowHost) this.init();
+            if (!document.body.contains(this.shadowHost)) {
+                document.body.appendChild(this.shadowHost);
+            }
+            this.anchor = anchorElement || this.anchor;
+
+            // Sync states
+            Object.entries(this.checkboxRefs).forEach(([key, ref]) => {
+                const configKeyMap = {
+                    userCheck: 'INCLUDE_USER', modelCheck: 'INCLUDE_MODEL',
+                    thinkingCheck: 'INCLUDE_THINKING', collapsibleCheck: 'COLLAPSIBLE_THINKING',
+                    codeExecCheck: 'INCLUDE_CODE_EXECUTION', collapsibleCodeCheck: 'COLLAPSIBLE_CODE_EXECUTION',
+                    collapsibleResultCheck: 'COLLAPSIBLE_CODE_RESULT', imagesCheck: 'INCLUDE_IMAGES',
+                    embedCheck: 'IMAGE_EMBED', systemCheck: 'INCLUDE_SYSTEM_PROMPT',
+                    yamlCheck: 'YAML_FRONTMATTER', tocCheck: 'TOC', bttCheck: 'BACK_TO_TOP',
+                    turnNumbersCheck: 'TURN_NUMBERS', timestampCheck: 'TIMESTAMP',
+                    emojiCheck: 'ROLE_EMOJI', stripEmojiCheck: 'STRIP_EMOJI',
+                    turboCheck: 'TURBO_ENABLED', watchCheck: 'WATCH_MODE',
+                    autoPinCheck: 'AUTOPIN', copyCodeCheck: 'COPY_CODE',
+                    autoCollapseCheck: 'AUTO_COLLAPSE_CODE', wideCheck: 'WIDE_MODE',
+                    zenCheck: 'ZEN_MODE', keepAliveCheck: 'KEEP_ALIVE',
+                    autoContinueCheck: 'AUTO_CONTINUE', tokenHudCheck: 'TOKEN_HUD',
+                    nblmArtifactsCheck: 'NBLM_ARTIFACTS', nblmSourcesCheck: 'NBLM_SOURCE_LIST',
+                    // v2.5 QOL keys
+                    inputAutogrowCheck: 'INPUT_AUTOGROW', draftGuardCheck: 'DRAFT_GUARD',
+                    scrollGuardCheck: 'SCROLL_GUARD', jumpBottomCheck: 'JUMP_BOTTOM',
+                    niceScrollCheck: 'NICE_SCROLL', inputFocusCheck: 'INPUT_FOCUS',
+                    promptHistoryCheck: 'PROMPT_HISTORY', enterSendCheck: 'ENTER_SEND',
+                    soundCompleteCheck: 'SOUND_ON_COMPLETE', streamingGuardCheck: 'STREAMING_GUARD',
+                    claudeQuotaCheck: 'CLAUDE_QUOTA_BAR', dsUsageCheck: 'DEEPSEEK_TOKEN_USAGE'
+                };
+                const cfgKey = configKeyMap[key];
+                if (cfgKey && ref) ref.checkbox.checked = !!CONFIG[cfgKey];
+            });
+
+            if (this.filenameInput) this.filenameInput.value = CONFIG.FILENAME_TEMPLATE;
+            this.rangeFromInput.value = (CONFIG.RANGE_MODE === 'custom' && CONFIG.RANGE_START > 0) ? CONFIG.RANGE_START : '';
+            this.rangeToInput.value = (CONFIG.RANGE_MODE === 'custom' && CONFIG.RANGE_END > 0) ? CONFIG.RANGE_END : '';
+
+            this.updateCheckboxStates();
+            this.updateRangeStates();
+            this.updateFormatChips();
+            if (IS_AISTUDIO) this.updateToggleState();
+
+            const rect = anchorElement.getBoundingClientRect();
+
+            // v2.2: display (hidden) first so the panel's REAL size can be measured,
+            // then clamp top/left so the whole menu stays inside the viewport.
+            // The old fixed `- 420` guess cut the menu off on short windows.
+            const M = 8;
+            this.panel.style.visibility = 'hidden';
+            this.panel.style.display = 'block';
+            const pw = this.panel.offsetWidth;
+            const ph = this.panel.offsetHeight;
+
+            let top = rect.bottom + 4;
+            if (top + ph > window.innerHeight - M) top = Math.max(M, window.innerHeight - ph - M);
+            this.panel.style.top = `${top}px`;
+
+            if (rect.left > window.innerWidth / 2 || rect.left + pw > window.innerWidth - M) {
+                this.panel.style.right = `${Math.max(M, window.innerWidth - rect.right)}px`;
+                this.panel.style.left = 'auto';
+            } else {
+                this.panel.style.left = `${Math.max(M, rect.left)}px`;
+                this.panel.style.right = 'auto';
+            }
+
+            this.panel.style.visibility = '';
+            this.panel.style.display = 'block';
+            this.isOpen = true;
+
+            if (this.closeHandler) {
+                document.removeEventListener('mousedown', this.closeHandler, true);
+            }
+
+            this.closeHandler = (e) => {
+                if (!this.isOpen) return;
+                const path = e.composedPath ? e.composedPath() : [];
+                if (path.includes(this.shadowHost)) return;
+                if (e.target === downloadButton || downloadButton.contains(e.target)) return;
+                this.hide();
+            };
+
+            this.escapeHandler = (e) => {
+                if (e.key === 'Escape' && this.isOpen) {
+                    this.hide();
+                }
+            };
+
+            setTimeout(() => {
+                document.addEventListener('mousedown', this.closeHandler, true);
+                document.addEventListener('keydown', this.escapeHandler, true);
+            }, 100);
+        },
+
+        hide() {
+            if (this.panel) {
+                this.panel.style.display = 'none';
+            }
+            this.isOpen = false;
+
+            if (this.closeHandler) {
+                document.removeEventListener('mousedown', this.closeHandler, true);
+                this.closeHandler = null;
+            }
+            if (this.escapeHandler) {
+                document.removeEventListener('keydown', this.escapeHandler, true);
+                this.escapeHandler = null;
+            }
+        },
+
+        toggle(anchorElement) {
+            if (this.isOpen) {
+                this.hide();
+            } else {
+                this.show(anchorElement);
+            }
+        }
+    };
+
+    //================================================================================
+    // NAVIGATION HANDLER (clears captured data on chat switch — base script)
+    //================================================================================
+
+    function clearCapturedData() {
+        if (Date.now() - capturedTimestamp < 2000) {
+            return;
+        }
+        capturedChatData = null;
+        capturedTimestamp = 0;
+    }
+
+    let historyPatched = false;
+    function patchHistory() {
+        if (historyPatched || typeof history === 'undefined') return;
+        historyPatched = true;
+
+        const originalPushState = history.pushState;
+        const originalReplaceState = history.replaceState;
+
+        try {
+            history.pushState = function() {
+                clearCapturedData();
+                return originalPushState.apply(this, arguments);
+            };
+
+            history.replaceState = function() {
+                clearCapturedData();
+                return originalReplaceState.apply(this, arguments);
+            };
+
+            window.addEventListener('popstate', clearCapturedData);
+        } catch (e) {
+            log(`History patch failed: ${e.message}`, 'warn');
+        }
+    }
+
+    //================================================================================
+    // INITIALIZATION
+    //================================================================================
+
+    function initialize() {
+        loadSettings();
+        installStyles();
+        patchHistory();
+
+        if (IS_AISTUDIO) {
+            installXHRInterceptor();
+            Turbo.enabled = CONFIG.TURBO_ENABLED;
+            Turbo.BASE_MAX_VISIBLE = CONFIG.TURBO_MAX_VISIBLE;
+            Turbo.MAX_VISIBLE = CONFIG.TURBO_MAX_VISIBLE;
+            if (Turbo.enabled) Turbo.attachObserver();
+        }
+
+        // v2: NetSniffer runs everywhere so unknown platforms (notrack, meta.ai,
+        // manus, lmarena, orbio, genspark, storm, venice…) get API-grade exports.
+        NetSniffer.install();
+
+        // v2: QOL features (AutoPin, CopyCode, Wide, Zen, KeepAlive, AutoContinue,
+        // TokenHUD, GenericTurbo) boot from persisted settings.
+        bootQOL();
+
+        // Watch Mode autostart
+        if (CONFIG.WATCH_MODE) {
+            setTimeout(() => Watch.start(), 3000);
+        }
+
+        const boot = () => {
+            createFloatingButton();
+        };
+        if (document.readyState === 'loading') {
+            window.addEventListener('DOMContentLoaded', boot);
+        } else {
+            boot();
+        }
+
+        // Re-inject the button if the site re-renders the body (SPA behavior)
+        const observer = new MutationObserver(debounce(() => {
+            createFloatingButton();
+        }, 500));
+        if (document.body) observer.observe(document.body, { childList: true, subtree: false });
+
+        // Userscript menu commands
+        if (typeof GM_registerMenuCommand === 'function') {
+            GM_registerMenuCommand('📥 Export current chat', () => exportCurrentConversation());
+            GM_registerMenuCommand('📋 Copy Markdown to clipboard', () => copyExportMarkdown());
+            GM_registerMenuCommand('🗂️ Export JSON', () => exportConversationJSON());
+            GM_registerMenuCommand('⚙️ Open Settings', () => SettingsPanel.toggle(document.getElementById('powerllm-fab')));
+            GM_registerMenuCommand('👁 Toggle Watch Mode', () => { Watch.toggle(); CONFIG.WATCH_MODE = Watch.enabled; saveSettings(); SettingsPanel.refreshIfOpen(); });
+            GM_registerMenuCommand('🗄 Open Vault', () => openVaultDialog());
+            GM_registerMenuCommand('🌳 Branch Explorer', () => openBranchExplorer());
+            GM_registerMenuCommand('⚡ Turbo: toggle DOM pruning', () => {
+                CONFIG.TURBO_ENABLED = !CONFIG.TURBO_ENABLED;
+                saveSettings();
+                if (IS_AISTUDIO) {
+                    Turbo.enabled = CONFIG.TURBO_ENABLED;
+                    if (Turbo.enabled) Turbo.attachObserver(); else Turbo.restoreFullDOM();
+                } else {
+                    GenericTurbo.setEnabled(CONFIG.TURBO_ENABLED);
+                }
+                showToast(`Turbo ${CONFIG.TURBO_ENABLED ? 'ON' : 'OFF'}.`, 'info');
+                SettingsPanel.refreshIfOpen();
+            });
+            GM_registerMenuCommand('🖱️ Copy-code buttons: toggle', () => { CopyCode.toggle(); SettingsPanel.refreshIfOpen(); });
+            GM_registerMenuCommand('↔️ Wide mode: toggle', () => { WideMode.toggle(); SettingsPanel.refreshIfOpen(); });
+            GM_registerMenuCommand('🧘 Zen mode: toggle', () => { ZenMode.toggle(); SettingsPanel.refreshIfOpen(); });
+            GM_registerMenuCommand('💓 Keep-alive: toggle', () => { KeepAlive.toggle(); SettingsPanel.refreshIfOpen(); });
+            GM_registerMenuCommand('⏭️ Auto-continue: toggle', () => { AutoContinue.toggle(); SettingsPanel.refreshIfOpen(); });
+            GM_registerMenuCommand('📊 Token HUD: toggle', () => { StatsHUD.toggle(); SettingsPanel.refreshIfOpen(); });
+            GM_registerMenuCommand('📌 AutoPin: toggle', () => { AutoPin.toggle(); SettingsPanel.refreshIfOpen(); });
+            GM_registerMenuCommand('🔔 Sound on complete: toggle', () => { CONFIG.SOUND_ON_COMPLETE = !CONFIG.SOUND_ON_COMPLETE; saveSettings(); showToast(`Sound ${CONFIG.SOUND_ON_COMPLETE ? 'ON' : 'OFF'} — reload page`, 'info'); SettingsPanel.refreshIfOpen(); });
+            GM_registerMenuCommand('🚧 Streaming guard: toggle', () => { CONFIG.STREAMING_GUARD = !CONFIG.STREAMING_GUARD; saveSettings(); showToast(`Streaming guard ${CONFIG.STREAMING_GUARD ? 'ON' : 'OFF'}`, 'info'); SettingsPanel.refreshIfOpen(); });
+            GM_registerMenuCommand('📊 Claude quota bar: toggle', () => { CONFIG.CLAUDE_QUOTA_BAR = !CONFIG.CLAUDE_QUOTA_BAR; saveSettings(); if (CONFIG.CLAUDE_QUOTA_BAR) ClaudeQuotaBar.start(); else ClaudeQuotaBar.stop(); SettingsPanel.refreshIfOpen(); });
+            GM_registerMenuCommand('🔢 DeepSeek token usage: toggle', () => { CONFIG.DEEPSEEK_TOKEN_USAGE = !CONFIG.DEEPSEEK_TOKEN_USAGE; saveSettings(); if (CONFIG.DEEPSEEK_TOKEN_USAGE) DeepSeekUsage.start(); else DeepSeekUsage.stop(); SettingsPanel.refreshIfOpen(); });
+            GM_registerMenuCommand('🎛️ QOL pack: toggle all', () => {
+                const keys = ['INPUT_AUTOGROW','DRAFT_GUARD','SCROLL_GUARD','JUMP_BOTTOM','ENTER_SEND','INPUT_FOCUS','PROMPT_HISTORY','NICE_SCROLL'];
+                const on = keys.every(k => CONFIG[k]);
+                keys.forEach(k => CONFIG[k] = !on);
+                saveSettings();
+                showToast('QOL pack ' + (on ? 'OFF' : 'ON') + ' — reload page', 'info');
+                SettingsPanel.refreshIfOpen();
+            });
+        }
+    }
+
+
+    //================================================================================
+    // v2 API ENGINES — native internal-API extraction for the major platforms
+    // (endpoints/JSON shapes researched from ~50 exporter userscripts on Greasy Fork:
+    //  pionxzh ChatGPT Exporter, zion kael 600677, Loominary, AfterChat, dikelps
+    //  Gemini exporter, Grok/DeepSeek/Qwen/Kimi/Z.ai adapters, Duck.ai IDB reader).
+    // Every engine returns the normalized conversation model from 02_model.js.
+    //================================================================================
+
+    const API_DELAY_MS = 400;      // base politeness delay between API calls
+    const API_MAX_RETRIES = 3;
+
+    function apiDelay() {
+        return delay(API_DELAY_MS + Math.random() * 250);
+    }
+
+    // JSON fetch with same-origin credentials, XSSI-prefix stripping and retries.
+    async function apiFetch(path, opts = {}) {
+        const { method = 'GET', body, headers = {}, accept = 'application/json', raw = false } = opts;
+        let lastErr = null;
+        for (let attempt = 0; attempt < API_MAX_RETRIES; attempt++) {
+            try {
+                const res = await fetch(path, {
+                    method,
+                    credentials: 'same-origin',
+                    referrerPolicy: 'same-origin',
+                    headers: {
+                        accept,
+                        ...(body !== undefined ? { 'content-type': 'application/json' } : {}),
+                        ...headers
+                    },
+                    body: body !== undefined ? JSON.stringify(body) : undefined
+                });
+                if (res.status === 429 || res.status >= 500) {
+                    const retryAfter = parseFloat(res.headers.get('retry-after') || '0');
+                    await delay(Math.min(15000, Math.max(800 * Math.pow(2, attempt), retryAfter * 1000)));
+                    lastErr = new Error(`HTTP ${res.status}`);
+                    continue;
+                }
+                if (res.status === 401) throw new Error('Not logged in / session expired — open the site and log in, then retry.');
+                if (!res.ok) {
+                    let detail = '';
+                    try { detail = (await res.text()).slice(0, 200); } catch (e) {}
+                    throw new Error(`HTTP ${res.status}${detail ? `: ${detail}` : ''}`);
+                }
+                if (raw) return res;
+                const text = await res.text();
+                const cleaned = text.replace(/^\)\]\}'/, '').trim();
+                return cleaned ? JSON.parse(cleaned) : null;
+            } catch (e) {
+                if (e.message && e.message.startsWith('Not logged in')) throw e;
+                lastErr = e;
+                await delay(600 * Math.pow(2, attempt));
+            }
+        }
+        throw new Error(`API request failed after ${API_MAX_RETRIES} attempts: ${lastErr ? lastErr.message : 'unknown'}`);
+    }
+
+    // localStorage JSON reader used by several token schemes (never throws).
+    function lsJSON(key) {
+        try {
+            const raw = localStorage.getItem(key);
+            return raw ? JSON.parse(raw) : null;
+        } catch (e) { return null; }
+    }
+
+    //================================================================================
+    // CHATGPT ENGINE — /backend-api, bearer from /api/auth/session
+    //================================================================================
+
+    const ChatGPTApi = {
+        token: null,
+        accountId: null,
+        tokenAt: 0,
+
+        async ensureAuth() {
+            if (this.token && Date.now() - this.tokenAt < 120000) return;
+            const sess = await apiFetch('/api/auth/session');
+            if (!sess || !sess.accessToken) throw new Error('No access token — log in to ChatGPT first.');
+            this.token = sess.accessToken;
+            this.tokenAt = Date.now();
+            try {
+                const m = document.cookie.match(/(?:^|;\s*)_account=([^;]+)/);
+                if (m) this.accountId = decodeURIComponent(m[1]);
+            } catch (e) {}
+        },
+
+        headers() {
+            const h = { Authorization: `Bearer ${this.token}` };
+            if (this.accountId) h['Chatgpt-Account-Id'] = this.accountId;
+            return h;
+        },
+
+        conversationId() {
+            const m = PAGE_URL.match(/chatgpt\.com\/c\/([0-9a-f-]{36})/i) || PAGE_URL.match(/\/c\/([0-9a-f-]{36})/i);
+            return m ? m[1] : null;
+        },
+
+        async getConversation(id) {
+            await this.ensureAuth();
+            return apiFetch(`/backend-api/conversation/${id}`, { headers: this.headers() });
+        },
+
+        // Walk the mapping tree from current_node up parent links (pionxzh algorithm).
+        normalize(data) {
+            const conv = emptyConversation();
+            conv.source = 'api';
+            conv.title = data.title || 'ChatGPT export';
+            const mapping = data.mapping || {};
+            const nodes = [];
+
+            let startId = data.current_node;
+            if (!startId || !mapping[startId]) {
+                // fallback: newest leaf by create_time
+                const leaf = Object.values(mapping)
+                    .filter(n => !n.children || n.children.length === 0)
+                    .sort((a, b) => (b.message?.create_time || 0) - (a.message?.create_time || 0))[0];
+                startId = leaf ? leaf.id : null;
+            }
+            let cur = startId;
+            const seen = new Set();
+            while (cur && mapping[cur] && !seen.has(cur)) {
+                seen.add(cur);
+                const node = mapping[cur];
+                if (node.parent === undefined || node.parent === null) break;
+                nodes.unshift(node);
+                cur = node.parent;
+            }
+
+            let idx = 0;
+            for (const node of nodes) {
+                const msg = node.message;
+                if (!msg || !msg.author) continue;
+                const role = msg.author.role;
+                if (role === 'system') continue;
+                const ct = msg.content?.content_type;
+                if (ct === 'model_editable_context' || ct === 'user_editable_context') continue;
+                if (msg.recipient && msg.recipient !== 'all') continue;
+                if (msg.metadata?.is_visually_hidden_from_conversation) continue;
+
+                const record = {
+                    index: ++idx,
+                    role: role === 'user' ? 'user' : 'model',
+                    kind: role === 'user' ? 'user' : 'response',
+                    text: '',
+                    thinking: '',
+                    code: '',
+                    codeResult: '',
+                    images: [],
+                    timestamp: msg.create_time ? new Date(msg.create_time * 1000).toISOString() : '',
+                    model: msg.metadata?.model_slug || ''
+                };
+                const content = msg.content || {};
+                if (ct === 'text' && Array.isArray(content.parts)) {
+                    record.text = content.parts.filter(p => typeof p === 'string').join('\n');
+                } else if (ct === 'multimodal_text' && Array.isArray(content.parts)) {
+                    const texts = [];
+                    const imgs = [];
+                    for (const p of content.parts) {
+                        if (typeof p === 'string') texts.push(p);
+                        else if (p && p.content_type === 'image_asset_pointer' && p.asset_pointer) {
+                            const fileId = String(p.asset_pointer).replace(/^.*?:\/\//, '');
+                            if (fileId && fileId !== 'file-') imgs.push({ kind: 'url', src: fileId, fileId });
+                        }
+                    }
+                    record.text = texts.join('\n');
+                    record.images = imgs;
+                } else if (ct === 'code') {
+                    record.kind = 'code';
+                    record.code = content.text || '';
+                } else if (ct === 'execution_output') {
+                    record.kind = 'code_result';
+                    record.codeResult = content.text || '';
+                } else if (ct === 'thoughts' || ct === 'reasoning_recap') {
+                    record.kind = 'thinking';
+                    record.thinking = (content.thoughts || []).map(t => t.summary || t.content || '').filter(Boolean).join('\n') || content.content || '';
+                } else if (ct === 'tether_browsing_code') {
+                    record.kind = 'code';
+                    record.code = content.text || '';
+                }
+                if (!record.text && !record.thinking && !record.code && !record.codeResult && record.images.length === 0) continue;
+                conv.messages.push(record);
+            }
+            if (nodes.length > 0) {
+                const modelNode = [...nodes].reverse().find(n => n.message?.metadata?.model_slug);
+                if (modelNode) conv.model = modelNode.message.metadata.model_slug;
+            }
+            return conv;
+        },
+
+        async build() {
+            const id = this.conversationId();
+            if (!id) return { error: 'No conversation selected — open a chat at chatgpt.com/c/… first.' };
+            const data = await this.getConversation(id);
+            if (!data || !data.mapping) return { error: 'Conversation fetch failed (mapping missing).' };
+            return { conv: this.normalize(data) };
+        }
+    };
+
+    //================================================================================
+    // CLAUDE ENGINE — /api/organizations/{org}/chat_conversations (superclaude API)
+    //================================================================================
+
+    // v2.4: org id fast path — lastActiveOrg cookie (verified by greasyfork 574914),
+    // then fallback to iterating /api/organizations.
+    function claudeOrgFromCookie() {
+        try { const m = document.cookie.match(/(?:^|;\s*)lastActiveOrg=([^;]+)/); if (m) return decodeURIComponent(m[1]); } catch (e) {}
+        return null;
+    }
+
+    const ClaudeApi = {
+        // v2.5.2: this method was missing entirely — build()/loadBranchData() called
+        // ClaudeApi.conversationId() and got a swallowed TypeError ("no tree
+        // available" even with branches visible). claude.ai/chat/<uuid> pattern
+        // per the SuperClaude/Powerest bookmarklet (GF 539886).
+        conversationId() {
+            const u = (typeof location !== 'undefined' && location.href) || '';
+            const m = u.match(/claude\.ai\/chat\/([0-9a-f-]{36})/i) || u.match(/\/chat\/([0-9a-f-]{36})/i);
+            return m ? m[1].toLowerCase() : null;
+        },
+
+        async ensureOrg() {
+            if (this.org && Date.now() - this.orgAt < 60000) return this.org;
+            // 1) cookie
+            try {
+                const m = document.cookie.match(/(?:^|;\s*)lastActiveOrg=([^;]+)/);
+                if (m) { this.org = decodeURIComponent(m[1]); this.orgAt = Date.now(); return this.org; }
+            } catch (e) {}
+            // 2) API fallback
+            const orgs = await apiFetch('/api/organizations');
+            const list = Array.isArray(orgs) ? orgs : (orgs?.organizations || []);
+            const chatOrg = list.find(o => Array.isArray(o.capabilities) && o.capabilities.includes('chat')) || list[0];
+            if (!chatOrg || !chatOrg.uuid) throw new Error('Could not resolve Claude organization.');
+            this.org = chatOrg.uuid;
+            this.orgAt = Date.now();
+            return this.org;
+        },
+
+        async getTree(convId) {
+            const org = await this.ensureOrg();
+            return apiFetch(`/api/organizations/${org}/chat_conversations/${convId}?tree=true&rendering_mode=messages&render_all_tools=true&consistency=eventual`);
+        },
+
+        // content blocks -> normalized messages (superclaude extractText logic)
+        normalize(data) {
+            const conv = emptyConversation();
+            conv.source = 'api';
+            conv.title = data.name || 'Claude export';
+
+            // Build children index by parent_message_uuid (superclaude tree.buildIndex)
+            const byUuid = new Map();
+            const childrenOf = new Map();
+            const msgs = data.chat_messages || [];
+            for (const m of msgs) {
+                byUuid.set(m.uuid, m);
+                const p = m.parent_message_uuid;
+                if (!childrenOf.has(p)) childrenOf.set(p, []);
+                childrenOf.get(p).push(m);
+            }
+            for (const list of childrenOf.values()) {
+                list.sort((a, b) => new Date(a.created_at) - new Date(b.created_at));
+            }
+
+            // current branch: walk from current_leaf_message_uuid to root
+            const ROOT = '00000000-0000-4000-8000-000000000000';
+            const chain = [];
+            let cur = data.current_leaf_message_uuid;
+            const seen = new Set();
+            while (cur && byUuid.has(cur) && !seen.has(cur)) {
+                seen.add(cur);
+                const m = byUuid.get(cur);
+                chain.unshift(m);
+                if (!m.parent_message_uuid || m.parent_message_uuid === ROOT) break;
+                cur = m.parent_message_uuid;
+            }
+
+            let idx = 0;
+            for (const m of chain) {
+                const record = {
+                    index: ++idx,
+                    role: m.sender === 'human' ? 'user' : 'model',
+                    kind: m.sender === 'human' ? 'user' : 'response',
+                    text: '',
+                    thinking: '',
+                    code: '',
+                    codeResult: '',
+                    images: [],
+                    timestamp: m.created_at || '',
+                    model: ''
+                };
+                if (Array.isArray(m.content)) {
+                    const texts = [], thinks = [], tools = [];
+                    for (const block of m.content) {
+                        if (block.type === 'text' && block.text) texts.push(block.text);
+                        else if (block.type === 'thinking' && block.thinking) thinks.push(block.thinking);
+                        else if (block.type === 'tool_use' && block.name) tools.push(`[tool: ${block.name}]`);
+                        else if (block.type === 'tool_result' && typeof block.content === 'string') tools.push(block.content);
+                    }
+                    record.text = texts.join('\n');
+                    record.thinking = thinks.join('\n\n');
+                    if (tools.length && !texts.length) record.text = tools.join('\n');
+                    else if (tools.length) record.text += '\n' + tools.join('\n');
+                } else if (typeof m.text === 'string') {
+                    record.text = m.text;
+                }
+                if (CONFIG.INCLUDE_IMAGES && Array.isArray(m.attachments)) {
+                    record.images = m.attachments
+                        .filter(a => a.file_url || a.url || (a.extracted_content && /^data:image\//.test(a.extracted_content)))
+                        .map(a => ({
+                            kind: /^data:image\//.test(a.file_url || a.url || a.extracted_content || '') ? 'data' : 'url',
+                            src: a.file_url || a.url || a.extracted_content
+                        }));
+                }
+                if (!record.text && !record.thinking && record.images.length === 0) continue;
+                conv.messages.push(record);
+            }
+            return conv;
+        },
+
+        async build() {
+            const id = this.conversationId();
+            if (!id) return { error: 'No conversation selected — open a chat at claude.ai/chat/… first.' };
+            const data = await this.getTree(id);
+            if (!data || !Array.isArray(data.chat_messages)) {
+                return { error: 'Claude API fetch failed (cloudflare/login?) — try DOM mode.' };
+            }
+            return { conv: this.normalize(data) };
+        }
+    };
+
+    //================================================================================
+    // GEMINI ENGINE — batchexecute RPC hNvQHb (dikelps exporter protocol)
+    //================================================================================
+
+    const GeminiApi = {
+        config: null,
+
+        readConfig() {
+            if (this.config) return this.config;
+            const w = typeof window !== 'undefined' ? window : null;
+            const g = w && w.WIZ_global_data;
+            if (g) {
+                this.config = { bl: g.cfb2h, sid: g.FdrFJe, at: g.SNlM0e };
+                return this.config;
+            }
+            // fallback: scrape the token from the DOM/html
+            try {
+                const html = document.documentElement.innerHTML;
+                const at = html.match(/"SNlM0e":"([^"]+)"/);
+                const bl = html.match(/"cfb2h":"([^"]+)"/);
+                const sid = html.match(/"FdrFJe":"([^"]+)"/);
+                if (at && bl && sid) {
+                    this.config = { bl: bl[1], sid: sid[1], at: at[1] };
+                    return this.config;
+                }
+            } catch (e) {}
+            return null;
+        },
+
+        convKey() {
+            const m = PAGE_URL.match(/gemini\.google\.com\/(?:u\/\d+\/)?app\/([a-z0-9]+)/i);
+            if (!m) return null;
+            return m[1].startsWith('c_') ? m[1] : 'c_' + m[1];
+        },
+
+        accountScopedPath(path) {
+            const m = PAGE_URL.match(/gemini\.google\.com\/(u\/\d+)\//i);
+            return m ? `/${m[1]}${path}` : path;
+        },
+
+        // One batchexecute call; returns [rawTurns, cursor]
+        async rpcHistory(convKey, cursor, pageSize = 50) {
+            const cfg = this.readConfig();
+            if (!cfg) throw new Error('Gemini page config not found (WIZ_global_data unavailable).');
+            const rpcArgs = JSON.stringify([convKey, pageSize, cursor, 1, [0], [4], null, 1]);
+            const fReq = JSON.stringify([[['hNvQHb', rpcArgs, null, 'generic']]]);
+            const params = new URLSearchParams({
+                'rpcids': 'hNvQHb',
+                'source-path': location.pathname,
+                'bl': cfg.bl,
+                'f.sid': cfg.sid,
+                'hl': (navigator.language || 'en').split('-')[0],
+                '_reqid': String(Math.floor(Math.random() * 900000) + 100000),
+                'rt': 'c'
+            });
+            const res = await fetch(this.accountScopedPath('/_/BardChatUi/data/batchexecute') + '?' + params.toString(), {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: {
+                    'content-type': 'application/x-www-form-urlencoded;charset=UTF-8',
+                    'X-Same-Domain': '1'
+                },
+                body: new URLSearchParams({ 'f.req': fReq, 'at': cfg.at }).toString()
+            });
+            if (!res.ok) throw new Error(`Gemini RPC HTTP ${res.status}`);
+            const text = await res.text();
+            return this.parseBatchexecute(text);
+        },
+
+        parseBatchexecute(text) {
+            // batchexecute envelope: )]}' followed by a JSON array of frames.
+            // Each frame: ["wrb.fr", "hNvQHb", "<json-string payload>", null, "generic"].
+            // The payload is a JSON-encoded STRING needing a second parse; per the
+            // dikelps exporter: payload[0] = rawTurns array, payload[1] = cursor.
+            const cleaned = text.replace(/^\)\]\}'?\n?/, '');
+            let frames;
+            try { frames = JSON.parse(cleaned); } catch (e) { return [null, null]; }
+            if (!Array.isArray(frames)) return [null, null];
+
+            for (const frame of frames) {
+                if (!Array.isArray(frame) || frame[0] !== 'wrb.fr') continue;
+                const payloadStr = frame[2];
+                if (typeof payloadStr !== 'string') continue;
+                let payload;
+                try { payload = JSON.parse(payloadStr); } catch (e) { continue; }
+                if (!Array.isArray(payload)) continue;
+                // payload[0] is normally the turns ARRAY; but a single-turn page
+                // could make payload[0] itself a turn. Disambiguate: a turn's [0]
+                // is an ids-triple ["c_…","r1",null] (scalars); a turns array's [0]
+                // is a full turn (nested array).
+                let rawTurns = Array.isArray(payload[0]) ? payload[0] : null;
+                if (rawTurns && rawTurns.length > 0 && !Array.isArray(rawTurns[0])) {
+                    rawTurns = [payload]; // payload[0] was a single turn — wrap the payload
+                }
+                const cursor = payload.length > 1 && typeof payload[1] === 'string' ? payload[1] : null;
+                if (rawTurns) return [rawTurns, cursor];
+            }
+            return [null, null];
+        },
+
+        async build() {
+            const key = this.convKey();
+            if (!key) return { error: 'No conversation selected — open a chat at gemini.google.com/app/… first.' };
+            const turns = [];
+            let cursor = null;
+            const seenCursors = new Set();
+            for (let page = 0; page < 100; page++) {
+                const [rawTurns, nextCursor] = await this.rpcHistory(key, cursor);
+                if (!rawTurns || rawTurns.length === 0) break;
+                turns.push(...rawTurns);
+                if (!nextCursor || nextCursor === '' || seenCursors.has(nextCursor)) break;
+                seenCursors.add(cursor || '');
+                cursor = nextCursor;
+                await apiDelay();
+            }
+            if (turns.length === 0) return { error: 'Gemini RPC returned no turns — DOM fallback recommended.' };
+
+            const conv = emptyConversation();
+            conv.source = 'api';
+            conv.title = document.title.replace(/\s*[-·]\s*Gemini.*$/i, '').trim() || 'Gemini export';
+
+            let idx = 0;
+            for (const raw of turns) {
+                // rawTurn shape: [[convId, responseId, parentResponseId], null?, [userMarkdown, [ts, ns]], [candidates]]
+                try {
+                    const ids = raw[0] || [];
+                    const userMd = raw[2] && raw[2][0] && raw[2][0][0];
+                    if (typeof userMd === 'string' && userMd) {
+                        conv.messages.push({
+                            index: ++idx,
+                            role: 'user',
+                            kind: 'user',
+                            text: userMd,
+                            thinking: '', code: '', codeResult: '', images: [],
+                            timestamp: raw[2] && raw[2][1] ? new Date(Number(raw[2][1][0]) * 1000).toISOString() : ''
+                        });
+                    }
+                    const candidate = (raw[3] && raw[3][0] && Array.isArray(raw[3][0]))
+                        ? (raw[3][0].find(c => c && c[1] && typeof c[1][0] === 'string' && c[1][0]) || raw[3][0][0])
+                        : null;
+                    if (candidate && candidate[1] && typeof candidate[1][0] === 'string') {
+                        conv.messages.push({
+                            index: ++idx,
+                            role: 'model',
+                            kind: 'response',
+                            text: candidate[1][0],
+                            thinking: '', code: '', codeResult: '', images: [],
+                            timestamp: ''
+                        });
+                    }
+                } catch (e) { /* skip malformed turn */ }
+            }
+            return { conv };
+        }
+    };
+
+    //================================================================================
+    // GROK ENGINE — /rest/app-chat REST, cookie session
+    //================================================================================
+
+    const GrokApi = {
+        conversationId() {
+            const m = PAGE_URL.match(/grok\.com\/conversation\/([a-z0-9-]+)/i);
+            return m ? m[1] : null;
+        },
+
+        async build() {
+            const id = this.conversationId();
+            if (!id) return { error: 'No conversation selected — open grok.com/conversation/… first.' };
+
+            // 1) response-node graph (gives parent links + ordering)
+            const nodesData = await apiFetch(`/rest/app-chat/conversations/${id}/response-node?includeThreads=true`);
+            const nodes = (nodesData && nodesData.responseNodes) || [];
+            if (nodes.length === 0) return { error: 'Grok API returned no response nodes — DOM fallback recommended.' };
+
+            // 2) batch load all messages (chunks of 50)
+            const responseIds = nodes.map(n => n.responseId);
+            const responses = [];
+            for (let i = 0; i < responseIds.length; i += 50) {
+                const chunk = responseIds.slice(i, i + 50);
+                // v2.4: responseIds must be POSTed in batches of <=150 (sernik77 gist).
+            const ids = this._respIds || [];
+            if (!ids.length) return { conv: emptyConversation(), error: 'no ids' };
+            const data = await apiFetch(`/rest/app-chat/conversations/${id}/load-responses`, {
+                    method: 'POST',
+                    body: { responseIds: chunk }
+                });
+                responses.push(...((data && data.responses) || []));
+                if (i + 50 < responseIds.length) await apiDelay();
+            }
+
+            // 3) rebuild the current chain via parentResponseId from the tip
+            const byId = new Map();
+            for (const r of responses) byId.set(r.responseId, r);
+            const nodeById = new Map(nodes.map(n => [n.responseId, n]));
+
+            let tip = null;
+            for (const n of nodes) {
+                const isLeaf = !nodes.some(x => x.parentResponseId === n.responseId);
+                if (isLeaf) {
+                    if (!tip || new Date(n.createTime || 0) > new Date(tip.createTime || 0)) tip = n;
+                }
+            }
+            const chain = [];
+            let cur = tip ? tip.responseId : null;
+            const seen = new Set();
+            while (cur && byId.has(cur) && !seen.has(cur)) {
+                seen.add(cur);
+                const r = byId.get(cur);
+                chain.unshift(r);
+                const node = nodeById.get(cur);
+                cur = node ? node.parentResponseId : null;
+            }
+
+            const conv = emptyConversation();
+            conv.source = 'api';
+            conv.title = document.title.replace(/\s*[-·]\s*Grok.*$/i, '').trim() || 'Grok export';
+            let idx = 0;
+            for (const r of chain) {
+                const record = {
+                    index: ++idx,
+                    role: r.sender === 'human' ? 'user' : 'model',
+                    kind: r.sender === 'human' ? 'user' : 'response',
+                    text: r.message || '',
+                    thinking: '',
+                    code: '',
+                    codeResult: '',
+                    images: (CONFIG.INCLUDE_IMAGES && Array.isArray(r.fileAttachmentAssetMetadata))
+                        ? r.fileAttachmentAssetMetadata.map(a => ({ kind: 'url', src: a.url || a.assetUrl || '' })).filter(i => i.src)
+                        : [],
+                    timestamp: r.createTime || '',
+                    model: r.model || ''
+                };
+                if (!record.text && record.images.length === 0) continue;
+                conv.messages.push(record);
+            }
+            return { conv };
+        }
+    };
+
+    //================================================================================
+    // DEEPSEEK ENGINE — /api/v0, Bearer from localStorage.userToken
+    //================================================================================
+
+    const DeepSeekApi = {
+        token() {
+            const raw = typeof localStorage !== 'undefined' ? localStorage.getItem('userToken') : null;
+            if (!raw) return null;
+            try {
+                const obj = JSON.parse(raw);
+                return obj && obj.value ? obj.value : null;
+            } catch (e) { return raw; }
+        },
+
+        conversationId() {
+            const m = PAGE_URL.match(/chat\.deepseek\.com\/a\/chat\/s\/([0-9a-f-]+)/i);
+            return m ? m[1] : null;
+        },
+
+        async build() {
+            const id = this.conversationId();
+            if (!id) return { error: 'No conversation selected — open chat.deepseek.com/a/chat/s/… first.' };
+            const token = this.token();
+            if (!token) return { error: 'No DeepSeek token in localStorage — log in first.' };
+
+            const data = await apiFetch(`/api/v0/chat/history_messages?chat_session_id=${id}`, {
+                headers: {
+                    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+                    'x-client-platform': 'web',
+                    'x-client-version': '2.2.0'
+                }
+            });
+            const envelope = data && (data.data && data.data.biz_data) ? data.data.biz_data : data;
+            const msgs = (envelope && envelope.chat_messages) || [];
+            if (msgs.length === 0) return { error: 'DeepSeek API returned no messages — DOM fallback recommended.' };
+
+            // parent_id chain from the newest leaf (all branches in one response)
+            const byId = new Map();
+            for (const m of msgs) byId.set(m.message_id, m);
+            let tip = msgs[0];
+            for (const m of msgs) if (new Date(m.inserted_at || 0) > new Date(tip.inserted_at || 0)) tip = m;
+            const chain = [];
+            let cur = tip.message_id;
+            const seen = new Set();
+            while (cur && byId.has(cur) && !seen.has(cur)) {
+                seen.add(cur);
+                const m = byId.get(cur);
+                chain.unshift(m);
+                cur = m.parent_id;
+            }
+
+            const conv = emptyConversation();
+            conv.source = 'api';
+            conv.title = document.title.replace(/\s*[-·]\s*DeepSeek.*$/i, '').trim() || 'DeepSeek export';
+            let idx = 0;
+            for (const m of chain) {
+                const record = {
+                    index: ++idx,
+                    role: (m.role || '').toLowerCase() === 'user' ? 'user' : 'model',
+                    kind: 'response',
+                    text: m.content || '',
+                    thinking: (m.thinking_content || '') && CONFIG.INCLUDE_THINKING ? m.thinking_content : '',
+                    code: '', codeResult: '',
+                    images: [],
+                    timestamp: m.inserted_at || '',
+                    model: ''
+                };
+                record.kind = record.role === 'user' ? 'user' : 'response';
+                if (m.search_results && Array.isArray(m.search_results) && m.search_results.length) {
+                    record.text += `\n\n> Sources: ${m.search_results.slice(0, 10).map(s => (s.title ? `[${s.title}](${s.url || ''})` : '')).filter(Boolean).join(', ')}`;
+                }
+                if (!record.text && !record.thinking) continue;
+                conv.messages.push(record);
+            }
+            return { conv };
+        }
+    };
+
+    //================================================================================
+    // QWEN ENGINE — /api/v2, JWT from localStorage qwen_access_token_state
+    //================================================================================
+
+    const QwenApi = {
+        token() {
+            const obj = lsJSON('qwen_access_token_state');
+            return obj && obj.token ? obj.token : null;
+        },
+
+        conversationId() {
+            const m = PAGE_URL.match(/chat\.qwen\.ai\/(?:c|chat)\/([0-9a-f-]+)/i) || PAGE_URL.match(/\/chat\/([0-9a-f-]{36})/i);
+            return m ? m[1] : null;
+        },
+
+        async build() {
+            const id = this.conversationId();
+            if (!id) return { error: 'No conversation selected on chat.qwen.ai.' };
+            const token = this.token();
+            // v2.4: API validates a client-version header; scrape the real build
+            // version from resource timing entries (AfterChat-verified trick).
+            let feVersion = '0.3.26';
+            try {
+                for (const e of (performance.getEntriesByType ? performance.getEntriesByType('resource') : [])) {
+                    const m = (e.name || '').match(/qwen-chat-fe\/(\d+\.\d+\.\d+)/);
+                    if (m) { feVersion = m[1]; break; }
+                }
+            } catch (err) { /* keep default */ }
+            const data = await apiFetch(`/api/v2/chats/${id}`, {
+                headers: {
+                    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+                    'x-client-version': feVersion
+                }
+            });
+            const chat = data && data.chat ? data.chat : data;
+            const history = chat && chat.history ? chat.history : null;
+            if (!history || !history.messages) return { error: 'Qwen API returned no history — DOM fallback recommended.' };
+
+            // messages is an id map; currentId marks the branch tip (walk parentId chain)
+            const map = history.messages;
+            let cur = history.currentId || null;
+            const chain = [];
+            const seen = new Set();
+            while (cur && map[cur] && !seen.has(cur)) {
+                seen.add(cur);
+                const m = map[cur];
+                chain.unshift(m);
+                cur = m.parentId;
+            }
+
+            const conv = emptyConversation();
+            conv.source = 'api';
+            conv.title = (chat && chat.title) || document.title.replace(/\s*[-·]\s*Qwen.*$/i, '').trim() || 'Qwen export';
+            let idx = 0;
+            for (const m of chain) {
+                const record = {
+                    index: ++idx,
+                    role: m.role === 'user' ? 'user' : 'model',
+                    kind: 'response',
+                    text: '',
+                    thinking: '',
+                    code: '', codeResult: '', images: [],
+                    timestamp: m.createdAt ? new Date(m.createdAt).toISOString() : ''
+                };
+                record.kind = record.role === 'user' ? 'user' : 'response';
+                if (typeof m.content === 'string') {
+                    record.text = m.content;
+                } else if (Array.isArray(m.content_list)) {
+                    const texts = [], thinks = [];
+                    for (const blk of m.content_list) {
+                        if (blk.phase === 'answer' && blk.content) texts.push(blk.content);
+                        else if ((blk.phase === 'think' || blk.phase === 'thinking_summary') && blk.content) thinks.push(blk.content);
+                        else if (blk.phase === 'image_gen_tool' && blk.content) texts.push(`![generated image](${blk.content})`);
+                    }
+                    record.text = texts.join('\n');
+                    record.thinking = thinks.join('\n\n');
+                }
+                if (m.reasoning_content && !record.thinking) record.thinking = m.reasoning_content;
+                if (!record.text && !record.thinking) continue;
+                conv.messages.push(record);
+            }
+            return { conv };
+        }
+    };
+
+    //================================================================================
+    // Z.AI / GLM ENGINE — /api/v1, JWT from localStorage 'token', x-region
+    //================================================================================
+
+    const ZaiApi = {
+        token() {
+            try {
+                const raw = localStorage.getItem('token');
+                if (!raw) return null;
+                return raw.startsWith('"') ? JSON.parse(raw) : raw;
+            } catch (e) { return null; }
+        },
+
+        conversationId() {
+            const m = PAGE_URL.match(/chat\.z\.ai\/(?:chat|c)\/([0-9a-f-]+)/i);
+            return m ? m[1] : null;
+        },
+
+        async build() {
+            const id = this.conversationId();
+            if (!id) return { error: 'No conversation selected on chat.z.ai.' };
+            const token = this.token();
+            const data = await apiFetch(`/api/v1/chats/${id}`, {
+                credentials: 'include',
+                headers: {
+                    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+                    'x-region': 'overseas'
+                }
+            });
+            // v2.3 live-verified: the chat NAME lives at top level `data.title`,
+            // NOT at chat.name (that field does not exist — "GLM export" bug).
+            const chat = data && data.chat ? data.chat : data;
+            const history = chat && chat.history;
+            if (!history || !history.messages) return { error: 'Z.ai API returned no history — DOM fallback recommended.' };
+
+            const map = history.messages;
+            let cur = history.currentId || null;
+            const chain = [];
+            const seen = new Set();
+            while (cur && map[cur] && !seen.has(cur)) {
+                seen.add(cur);
+                const m = map[cur];
+                chain.unshift(m);
+                cur = m.parentId;
+            }
+
+            const conv = emptyConversation();
+            conv.source = 'api';
+            conv.title = ((data && typeof data.title === 'string' && data.title.trim()) ? data.title.trim()
+                : (chat && chat.name) || '').trim() || getPageTitleGeneric();
+            conv.author = await ZaiUser.getName();
+            // Live-verified: `general_agent`-type chats persist only the ROOT user
+            // message in chat.history — the assistant turns exist in the DOM only.
+            // A short API chain is therefore NOT an error here; fall through so the
+            // DOM engine (caller merges) can contribute its turns.
+            let idx = 0;
+            for (const m of chain) {
+                const record = {
+                    index: ++idx,
+                    role: m.role === 'user' ? 'user' : 'model',
+                    kind: 'response',
+                    text: '',
+                    thinking: '',
+                    code: '', codeResult: '', images: [],
+                    model: m.model_name || (Array.isArray(m.models) ? m.models[0] : '') || ''
+                };
+                record.kind = record.role === 'user' ? 'user' : 'response';
+                if (typeof m.content === 'string') record.text = m.content;
+                else if (Array.isArray(m.content_blocks)) {
+                    const texts = [], thinks = [];
+                    for (const blk of m.content_blocks) {
+                        if (blk.type === 'text' && blk.content) texts.push(blk.content);
+                        else if (blk.type === 'reasoning' && (blk.content || blk.thinking)) thinks.push(blk.content || blk.thinking);
+                        else if (blk.type === 'tool_calls' && blk.name) texts.push(`[tool: ${blk.name}]`);
+                    }
+                    record.text = texts.join('\n');
+                    record.thinking = thinks.join('\n\n');
+                }
+                if (CONFIG.INCLUDE_IMAGES && Array.isArray(m.files)) {
+                    record.images = m.files
+                        .map(f => (f.file && f.file.meta && (f.file.meta.cdn_url || f.file.meta.url)) || null)
+                        .filter(Boolean)
+                        .map(u => ({ kind: 'url', src: u }));
+                }
+                if (!record.text && !record.thinking && record.images.length === 0) continue;
+                conv.messages.push(record);
+            }
+            // If the API chain is missing the assistant turns (general_agent), the
+            // caller falls back to the DOM engine instead of shipping a 1-message
+            // export — signal incompleteness via the standard error path.
+            if (conv.messages.length > 0 && conv.messages.length < 2 && (data && data.type) === 'general_agent') {
+                // keep what we have; exportConversation() merges DOM turns for z.ai.
+            }
+            return { conv };
+        }
+    };
+
+    // v2.3 live-verified: GET /api/v1/auths/ (cookie auth) returns
+    // {id, email, name, role, ...} — the account display name for the `author`
+    // front-matter field (replaces the hardcoded "PowerLLM" placeholder).
+    const ZaiUser = {
+        cached: null,
+        async getName() {
+            if (this.cached) return this.cached;
+            try {
+                const r = await apiFetch('/api/v1/auths/', { credentials: 'include' });
+                const d = (typeof r === 'string') ? JSON.parse(r) : r;
+                if (d && typeof d.name === 'string' && d.name.trim()) {
+                    this.cached = d.name.trim();
+                    return this.cached;
+                }
+                if (d && typeof d.email === 'string' && d.email.indexOf('@') > 0) {
+                    this.cached = d.email.split('@')[0];
+                    return this.cached;
+                }
+            } catch (e) { /* offline / not logged in */ }
+            // DOM fallback: the sidebar account chip (avatar + truncated name span)
+            try {
+                const span = document.querySelector('header span[class*="truncate"], aside span[class*="truncate"]');
+                const t = span ? span.textContent.trim() : '';
+                if (t && t.length > 1 && !/^sign in$/i.test(t)) return t;
+            } catch (e) { /* ignore */ }
+            return 'me';
+        }
+    };
+
+    //================================================================================
+    // KIMI ENGINE — gRPC-web JSON over /apiv2, Bearer from localStorage access_token
+    //================================================================================
+
+    const KimiApi = {
+        token() {
+            try { return localStorage.getItem('access_token'); } catch (e) { return null; }
+        },
+
+        conversationId() {
+            const m = PAGE_URL.match(/kimi\.com\/chat\/([0-9a-f-]+)/i);
+            return m ? m[1] : null;
+        },
+
+        async grpc(method, body) {
+            const token = this.token();
+            return apiFetch(`/apiv2/kimi.gateway.chat.v1.ChatService/${method}`, {
+                method: 'POST',
+                body,
+                headers: {
+                    'content-type': 'application/json',
+                    ...(token ? { Authorization: `Bearer ${token}` } : {})
+                }
+            });
+        },
+
+        async build() {
+            const id = this.conversationId();
+            if (!id) return { error: 'No conversation selected on kimi.com.' };
+            const token = this.token();
+            if (!token) return { error: 'No Kimi token in localStorage — log in first.' };
+
+            const data = await this.grpc('GetChat', { chat_id: id });
+            const messages = (data && data.messages) || [];
+            if (messages.length === 0) return { error: 'Kimi API returned no messages — DOM fallback recommended.' };
+
+            const conv = emptyConversation();
+            conv.source = 'api';
+            conv.title = (data && data.chat && data.chat.name) || 'Kimi export';
+            let idx = 0;
+            for (const m of messages) {
+                const record = {
+                    index: ++idx,
+                    role: m.role === 'user' ? 'user' : 'model',
+                    kind: 'response',
+                    text: '',
+                    thinking: '',
+                    code: '', codeResult: '', images: [],
+                    timestamp: m.createTime || ''
+                };
+                record.kind = record.role === 'user' ? 'user' : 'response';
+                if (Array.isArray(m.blocks)) {
+                    const texts = [], thinks = [], refs = [];
+                    for (const blk of m.blocks) {
+                        if (blk.text && blk.text.content) texts.push(blk.text.content);
+                        else if (blk.think) {
+                            thinks.push(blk.think.summary || blk.think.content || '');
+                        } else if (blk.references && blk.references.matchedText) {
+                            refs.push(blk.references.matchedText);
+                        }
+                    }
+                    record.text = texts.join('\n');
+                    record.thinking = thinks.filter(Boolean).join('\n\n');
+                }
+                if (!record.text && !record.thinking) continue;
+                conv.messages.push(record);
+            }
+            return { conv };
+        }
+    };
+
+    //================================================================================
+    // DUCK.AI ENGINE — IndexedDB savedAIChatData (no HTTP API at all)
+    //================================================================================
+
+    const DuckApi = {
+        async build() {
+            if (!('indexedDB' in window)) return { error: 'IndexedDB unavailable.' };
+            const m = PAGE_URL.match(/duck\.ai\/\?chatID=([a-zA-Z0-9_-]+)/) || PAGE_URL.match(/duckduckgo\.com\/\?duck\/ai\/.*ia=([a-zA-Z0-9_-]+)/);
+            let chatId = m ? m[1] : null;
+
+            const db = await new Promise((resolve, reject) => {
+                const req = indexedDB.open('savedAIChatData');
+                req.onsuccess = () => resolve(req.result);
+                req.onerror = () => reject(new Error('IndexedDB open failed'));
+                req.onupgradeneeded = (e) => { /* fresh DB — no data */ e.target.transaction && e.target.transaction.abort(); };
+            });
+            const readAll = (storeName) => new Promise((resolve) => {
+                try {
+                    const tx = db.transaction(storeName, 'readonly');
+                    const store = tx.objectStore(storeName);
+                    const out = [];
+                    const req = store.openCursor();
+                    req.onsuccess = () => {
+                        const cursor = req.result;
+                        if (cursor) {
+                            if (cursor.key !== '__metadata__') out.push({ key: cursor.key, value: cursor.value });
+                            cursor.continue();
+                        } else resolve(out);
+                    };
+                    req.onerror = () => resolve(out);
+                } catch (e) { resolve([]); }
+            });
+
+            const chats = await readAll('saved-chats');
+            if (chats.length === 0) return { error: 'No saved chats found in duck.ai IndexedDB.' };
+
+            if (!chatId) chatId = chats[chats.length - 1].key; // most recent if none in URL
+            const entry = chats.find(c => c.key === chatId);
+            if (!entry) return { error: `Chat ${chatId} not found in IndexedDB.` };
+
+            const conv = emptyConversation();
+            conv.source = 'idb';
+            conv.title = (entry.value && entry.value.title) || `Duck.ai chat ${chatId}`;
+            const messages = (entry.value && entry.value.messages) || (Array.isArray(entry.value) ? entry.value : []);
+            let idx = 0;
+            for (const m of messages) {
+                const content = m.content;
+                const text = typeof content === 'string' ? content : (content && content.text) || '';
+                const images = (typeof content === 'object' && Array.isArray(content.images))
+                    ? content.images.filter(Boolean).map(u => ({ kind: /^data:/.test(u) ? 'data' : 'url', src: u }))
+                    : [];
+                if (!text && images.length === 0) continue;
+                conv.messages.push({
+                    index: ++idx,
+                    role: m.role === 'user' ? 'user' : 'model',
+                    kind: m.role === 'user' ? 'user' : 'response',
+                    text, thinking: '', code: '', codeResult: '', images,
+                    timestamp: ''
+                });
+            }
+            return { conv };
+        }
+    };
+
+    //================================================================================
+    // NETSNIFFER — universal XHR + fetch interceptor that buffers JSON responses
+    // (602133 DeepSeek trick + 584722 token-capture trick, generalized). Gives
+    // API-grade exports for ANY platform we don't have a native engine for
+    // (notrack.ai, Meta AI, Manus, LMArena, orbio.so, Genspark, STORM, Venice…)
+    // by detecting role-bearing JSON arrays in any sniffed response.
+    //================================================================================
+
+    const NetSniffer = {
+        buffer: new Map(),      // url -> { t, data }
+        patched: false,
+        MAX_URLS: 60,
+        MAX_AGE_MS: 10 * 60 * 1000,
+
+        install() {
+            if (this.patched) return;
+            this.patched = true;
+
+            // --- XMLHttpRequest patch ---
+            try {
+                const origOpen = XMLHttpRequest.prototype.open;
+                const origSend = XMLHttpRequest.prototype.send;
+                XMLHttpRequest.prototype.open = function(method, url) {
+                    this.__p_url = url;
+                    return origOpen.apply(this, arguments);
+                };
+                XMLHttpRequest.prototype.send = function(body) {
+                    this.addEventListener('load', function() {
+                        try {
+                            if (!this.__p_url) return;
+                            if (this.responseType && this.responseType !== 'text' && this.responseType !== 'json') return;
+                            const ct = (this.getResponseHeader && this.getResponseHeader('content-type')) || '';
+                            if (!/json/i.test(ct) && !/\/api\/|\/rest\/|batchexecute|graphql/i.test(String(this.__p_url))) return;
+                            const text = typeof this.responseText === 'string' ? this.responseText : '';
+                            if (!text) return;
+                            NetSniffer.absorb(String(this.__p_url), text);
+                        } catch (e) {}
+                    });
+                    return origSend.apply(this, arguments);
+                };
+            } catch (e) { log(`NetSniffer XHR patch failed: ${e.message}`, 'warn'); }
+
+            // --- fetch patch ---
+            try {
+                const origFetch = window.fetch;
+                if (typeof origFetch === 'function') {
+                    window.fetch = async function(input, init) {
+                        const url = typeof input === 'string' ? input : (input && input.url) || '';
+                        const res = await origFetch.apply(this, arguments);
+                        try {
+                            const ct = res.headers && res.headers.get && res.headers.get('content-type');
+                            if (ct && /json/i.test(ct)) {
+                                // clone so page still gets the body
+                                const clone = res.clone();
+                                clone.text().then(t => { if (t) NetSniffer.absorb(url, t); }).catch(() => {});
+                            }
+                        } catch (e) {}
+                        return res;
+                    };
+                }
+            } catch (e) { log(`NetSniffer fetch patch failed: ${e.message}`, 'warn'); }
+
+            log('NetSniffer installed (XHR + fetch).', 'success');
+        },
+
+        absorb(url, text) {
+            try {
+                const cleaned = text.replace(/^\)\]\}'/, '').trim();
+                if (!cleaned.startsWith('{') && !cleaned.startsWith('[')) return;
+                const data = JSON.parse(cleaned);
+                if (data === null || data === undefined) return;
+                if (this.buffer.size > this.MAX_URLS) {
+                    // evict oldest
+                    let oldest = null, oldestT = Infinity;
+                    for (const [u, rec] of this.buffer) {
+                        if (rec.t < oldestT) { oldestT = rec.t; oldest = u; }
+                    }
+                    if (oldest) this.buffer.delete(oldest);
+                }
+                this.buffer.set(url, { t: Date.now(), data });
+            } catch (e) { /* not JSON — ignore */ }
+        },
+
+        // Scan buffered JSON for role-bearing message arrays (the generic trick).
+        scanForMessages() {
+            const candidates = [];
+            for (const [url, rec] of this.buffer) {
+                const found = this.findRoleArray(rec.data, url, 0);
+                if (found) candidates.push({ url, array: found });
+            }
+            // biggest array wins
+            candidates.sort((a, b) => b.array.length - a.array.length);
+            return candidates[0] || null;
+        },
+
+        findRoleArray(node, url, depth) {
+            if (depth > 6) return null;
+            if (Array.isArray(node)) {
+                if (node.length >= 2 && node.length <= 5000) {
+                    let roleCount = 0;
+                    for (const item of node) {
+                        if (item && typeof item === 'object' && (
+                            typeof item.role === 'string' || item.role === 'user' ||
+                            item.sender === 'human' || item.sender === 'assistant' ||
+                            (typeof item.message === 'object' && item.message && typeof item.message.role === 'string')
+                        )) {
+                            roleCount++;
+                        } else if (item && typeof item === 'object' && ('text' in item || 'content' in item)) {
+                            // partially matching — keep scanning
+                        }
+                    }
+                    if (roleCount >= Math.max(2, Math.ceil(node.length * 0.5))) return node;
+                }
+                for (const child of node) {
+                    const r = this.findRoleArray(child, url, depth + 1);
+                    if (r) return r;
+                }
+                return null;
+            }
+            if (node && typeof node === 'object') {
+                for (const key of Object.keys(node)) {
+                    const r = this.findRoleArray(node[key], url, depth + 1);
+                    if (r) return r;
+                }
+            }
+            return null;
+        },
+
+        normalizeFromArray(array, url) {
+            const conv = emptyConversation();
+            conv.source = 'api';
+            conv.url = url;
+            conv.title = this.guessTitle() || `Captured chat (${array.length} msgs)`;
+            let idx = 0;
+            for (const item of array) {
+                if (!item || typeof item !== 'object') continue;
+                const roleStr = typeof item.role === 'string' ? item.role.toLowerCase()
+                    : item.sender === 'human' || item.sender === 'user' ? 'user'
+                    : 'model';
+                const isUser = roleStr === 'user' || roleStr === 'human' || roleStr === 'client';
+                let text = '';
+                let thinking = '';
+                if (typeof item.text === 'string') text = item.text;
+                if (typeof item.content === 'string') text = item.content;
+                if (typeof item.message === 'object' && item.message) {
+                    text = typeof item.message.content === 'string' ? item.message.content : '';
+                    if (Array.isArray(item.message.content)) {
+                        text = item.message.content.map(c => (typeof c === 'string' ? c : (c && (c.text || c.content)) || '')).join('\n');
+                    }
+                    if (item.message.role) {
+                        const r = String(item.message.role).toLowerCase();
+                        if (r === 'user' || r === 'human') roleStr = 'user';
+                    }
+                }
+                if (Array.isArray(item.content)) {
+                    const texts = item.content.filter(c => typeof c === 'string' || (c && c.text)).map(c => typeof c === 'string' ? c : c.text).join('\n');
+                    if (texts) text = texts;
+                }
+                if (typeof item.thinking_content === 'string') thinking = item.thinking_content;
+                if (item.thinking && typeof item.thinking === 'string') thinking = item.thinking;
+                if (Array.isArray(item.blocks)) {
+                    const texts = [], thinks = [];
+                    for (const b of item.blocks) {
+                        if (b.text && b.text.content) texts.push(b.text.content);
+                        else if (b.think && (b.think.content || b.think.summary)) thinks.push(b.think.content || b.think.summary);
+                        else if (typeof b === 'string') texts.push(b);
+                    }
+                    text = text || texts.join('\n');
+                    thinking = thinking || thinks.join('\n\n');
+                }
+                if (!text && !thinking) continue;
+                conv.messages.push({
+                    index: ++idx,
+                    role: isUser ? 'user' : 'model',
+                    kind: isUser ? 'user' : 'response',
+                    text,
+                    thinking,
+                    code: '', codeResult: '', images: [],
+                    timestamp: item.timestamp || item.created_at || item.createTime || item.inserted_at || ''
+                });
+            }
+            return conv;
+        },
+
+        guessTitle() {
+            try {
+                const t = (document.title || '').replace(/\s*[-|·]\s*(ChatGPT|Claude|Gemini|Grok|DeepSeek|Kimi|Mistral|Copilot|Perplexity|Poe|Venice|Meta AI|Manus|Genspark|Arena|NoTrack|NotebookLM|AI Studio|Duck\.ai).*$/i, '').trim();
+                return t || '';
+            } catch (e) { return ''; }
+        },
+
+        async build() {
+            // Re-scan current buffer; if empty, ask the user to interact first.
+            if (this.buffer.size === 0) {
+                return { error: 'NetSniffer has captured nothing yet.\nOpen the conversation / scroll through it so the site fetches its messages, then export again.' };
+            }
+            const hit = this.scanForMessages();
+            if (!hit) {
+                return { error: 'No role-bearing message array found in ' + this.buffer.size + ' captured responses.\nTry DOM mode (settings), or scroll the chat and retry.' };
+            }
+            const conv = this.normalizeFromArray(hit.array, hit.url);
+            if (conv.messages.length === 0) {
+                return { error: 'NetSniffer found an array but could not normalize it. Try DOM mode.' };
+            }
+            return { conv };
+        }
+    };
+
+    //================================================================================
+    // API ENGINE REGISTRY — platform id -> build()
+    //================================================================================
+
+
+    //================================================================================
+    // v2.4 ENGINES — from deep-research of 50+ exporter scripts (see README refs)
+    //================================================================================
+    // Mistral Le Chat — tRPC batch (AfterChat-verified post-2026-10 /work routes)
+    const MistralApi = {
+        convId() { const m = PAGE_URL.match(/chat\.mistral\.ai\/(?:work|chat)\/([a-z0-9-]+)/i); return m ? m[1] : null; },
+        async build() {
+            const id = this.convId();
+            if (!id) return { error: 'No conversation selected on chat.mistral.ai.' };
+            const input = encodeURIComponent(JSON.stringify({ 0: { chatId: id }, 1: { chatId: id, cursor: null, limit: 500 }, 2: { chatId: id, cursor: null, limit: 500 } }));
+            const data = await apiFetch(`/api/trpc/chat.byId,message.all,canva.all?batch=1&input=${input}`, { credentials: 'include' });
+            const msgs = (data && data[1] && data[1].result && data[1].result.data && data[1].result.data.items) || [];
+            if (!msgs.length) return { error: 'tRPC returned no messages.' };
+            const meta = (data && data[0] && data[0].result && data[0].result.data) || {};
+            const conv = emptyConversation();
+            conv.source = 'api'; conv.title = (meta.title || meta.name || getPageTitleGeneric() || 'Mistral chat').trim();
+            let i = 0;
+            for (const m of msgs.slice().reverse()) { // newest-first -> chronological
+                const text = (typeof m.content === 'string' ? m.content : '') || '';
+                if (!text) continue;
+                conv.messages.push({ index: ++i, role: m.role === 'user' ? 'user' : 'model', kind: m.role === 'user' ? 'user' : 'response', text, thinking: '', code: '', codeResult: '', images: [], timestamp: this.ts(m.createdAt) });
+            }
+            if (!conv.messages.length) return { error: 'No text messages.' };
+            return { conv };
+        },
+        ts(t) { if (!t) return ''; try { const n = t.endsWith('+00') ? t.slice(0, -3) + '+00:00' : t; const d = new Date(n); return isNaN(d) ? '' : d.toISOString(); } catch (e) { return ''; } }
+    };
+
+    // Poe — GraphQL /api/gql_POST (AfterChat-verified; persisted hashes refresh via UI use)
+    const PoeApi = {
+        chatCode() { const m = PAGE_URL.match(/poe\.com\/chat\/([0-9a-z]+)/i); return m ? m[1] : null; },
+        gql(query, variables) {
+            return apiFetch('/api/gql_POST', {
+                method: 'POST', credentials: 'include',
+                headers: { 'content-type': 'application/json', 'poegraphql': 'unified', 'poe-queryname': 'ChatPageQuery' },
+                body: JSON.stringify({ query, variables })
+            });
+        },
+        async build() {
+            const code = this.chatCode();
+            if (!code) return { error: 'No chat selected on poe.com.' };
+            const data = await this.gql('query ChatPageQuery($chatCode: String!) { chatOfCode(chatCode: $chatCode) { id, title, messagesConnection(first: 100) { edges { node { id, role, message { text }, createdAt } } } } }', { chatCode: code });
+            const chat = data && data.data && data.data.chatOfCode;
+            const edges = chat && chat.messagesConnection && chat.messagesConnection.edges || [];
+            if (!edges.length) return { error: 'GraphQL returned no messages (hash may have rotated).' };
+            const conv = emptyConversation();
+            conv.source = 'api'; conv.title = (chat.title || 'Poe chat').trim();
+            let i = 0;
+            for (const e of edges.slice().reverse()) {
+                const n = e.node || {};
+                const text = (n.message && n.message.text) || '';
+                if (!text) continue;
+                conv.messages.push({ index: ++i, role: n.role === 'user' ? 'user' : 'model', kind: n.role === 'user' ? 'user' : 'response', text, thinking: '', code: '', codeResult: '', images: [], timestamp: n.createdAt ? new Date(n.createdAt / (n.createdAt > 1e14 ? 1000 : 1)).toISOString() : '' });
+            }
+            if (!conv.messages.length) return { error: 'No text messages.' };
+            return { conv };
+        }
+    };
+
+    // Microsoft Copilot (consumer) — /c/api/conversations/{id}/history (greasyfork 532612)
+    const CopilotApi = {
+        convId() { const m = PAGE_URL.match(/chats\/([A-Za-z0-9_-]+)/i); return m ? m[1] : null; },
+        // Bearer sniffed from the app's own fetches by NetSniffer; replayed here.
+        bearer() { try { const v = localStorage.getItem('copilot_bearer'); return v && v.length > 20 ? v : null; } catch (e) { return null; } },
+        async build() {
+            const id = this.convId();
+            if (!id) return { error: 'No chat id in Copilot URL.' };
+            const tok = this.bearer();
+            const data = await apiFetch(`/c/api/conversations/${id}/history?api-version=2`, {
+                credentials: 'include',
+                headers: { ...(tok ? { Authorization: `Bearer ${tok}` } : {}), 'x-search-uilang': (document.documentElement.lang || 'en') }
+            });
+            const items = data && (Array.isArray(data) ? data : data.value || data.messages || data.history);
+            if (!items || !items.length) return { error: 'No history (or needs sniffed bearer).' };
+            const conv = emptyConversation();
+            conv.source = 'api'; conv.title = getPageTitleGeneric() || 'Copilot chat';
+            let i = 0;
+            for (const m of items) {
+                const text = (m.text || m.message || m.content || '').trim();
+                if (!text) continue;
+                const isUser = (m.from === 'user') || (m.sender === 'human') || (m.author === 'user') || /sources|tool/i.test(m.entity || m.type || '');
+                conv.messages.push({ index: ++i, role: isUser ? 'user' : 'model', kind: isUser ? 'user' : 'response', text, thinking: '', code: '', codeResult: '', images: [], timestamp: m.createdAt || m.timestamp || '' });
+            }
+            if (!conv.messages.length) return { error: 'No text messages.' };
+            return { conv };
+        }
+    };
+
+    // Perplexity — GET /rest/thread/{uuid} (Reddit + AfterChat confirmed)
+    const PplxApi = {
+        threadId() { const m = PAGE_URL.match(/perplexity\.ai\/search\/([a-z0-9]+)/i); return m ? m[1] : null; },
+        async build() {
+            const id = this.threadId();
+            if (!id) return { error: 'No thread id in URL.' };
+            const data = await apiFetch(`/rest/thread/${id}`, { credentials: 'include' });
+            let items = [];
+            try {
+                items = (data && (data.thread && data.thread.messages || data.messages)) || [];
+                if (!items.length && typeof data === 'object') { /* raw shape fallback */ items = data.steps || data.chains || []; }
+            } catch (e) {}
+            if (!items.length) return { error: 'No messages from /rest/thread (DOM fallback next).' };
+            const conv = emptyConversation();
+            conv.source = 'api'; conv.title = (data && data.thread && data.thread.title) || getPageTitleGeneric() || 'Perplexity thread';
+            let i = 0;
+            for (const m of items) {
+                const text = m.answer || m.content || m.text || '';
+                if (!text) continue;
+                conv.messages.push({ index: ++i, role: m.role === 'user' || m.query ? 'user' : 'model', kind: 'response', text, thinking: '', code: '', codeResult: '', images: [], timestamp: m.timestamp || '' });
+            }
+            if (!conv.messages.length) return { error: 'No text messages.' };
+            return { conv };
+        }
+    };
+
+    // LMArena — /api/history/unified list + /api/evaluation/{uuid} (greasyfork 492216)
+    const LMArenaApi = {
+        convId() { const m = PAGE_URL.match(/(?:lm)?arena\.ai\/(?:chat|eval)\/([a-z0-9-]+)/i); return m ? m[1] : null; },
+        async build() {
+            const id = this.convId();
+            if (!id) return { error: 'No conversation id in URL.' };
+            const data = await apiFetch(`/api/evaluation/${id}`, { credentials: 'include' });
+            const ev = data && (data.payload || data);
+            const turns = ev && (ev.messages || ev.turns || ev.conversation || []);
+            if (!turns.length) return { error: 'No messages (battle/agent modes may need DOM).' };
+            const conv = emptyConversation();
+            conv.source = 'api'; conv.title = (ev.title || ev.prompt || getPageTitleGeneric() || 'Arena chat').slice(0, 80);
+            let i = 0;
+            for (const t of turns) {
+                const text = t.text || t.content || (Array.isArray(t.message) && t.message.join('\n')) || '';
+                if (!text) continue;
+                const pos = t.participantPosition === 'a' ? ' [Model A]' : t.participantPosition === 'b' ? ' [Model B]' : '';
+                const model = (t.model || '') + pos;
+                conv.messages.push({ index: ++i, role: t.role === 'user' || t.from === 'user' ? 'user' : 'model', kind: 'response', text: (model && t.role !== 'user') ? text : text, thinking: '', code: '', codeResult: '', images: [], timestamp: t.createdAt || '', model });
+            }
+            if (!conv.messages.length) return { error: 'No text messages.' };
+            return { conv };
+        }
+    };
+
+
+    const API_ENGINES = {
+        chatgpt: () => ChatGPTApi.build(),
+        claude: () => ClaudeApi.build(),
+        gemini: () => GeminiApi.build(),
+        grok: () => GrokApi.build(),
+        deepseek: () => DeepSeekApi.build(),
+        qwen: () => QwenApi.build(),
+        zai: () => ZaiApi.build(),
+        kimi: () => KimiApi.build(),
+        duck: () => DuckApi.build(),
+        // v2.4 researched engines
+        mistral: () => MistralApi.build(),
+        poe: () => PoeApi.build(),
+        copilot: () => CopilotApi.build(),
+        pplx: () => PplxApi.build(),
+        lmarena: () => LMArenaApi.build(),
+        // v2.6 engines (deep-research 4)
+        huggingchat: () => HuggingChatApi.build(),
+        characterai: () => CharacterAIApi.build(),
+        sakana: () => SakanaApi.build(),
+        stepfun: () => StepFunApi.build()
+    };
+
+
+    //================================================================================
+    // v2.6 API ENGINES — HuggingChat / Character.AI / Sakana / StepFun
+    // (recipes from AfterChat source + Back Up Character.AI GF 601027)
+    //================================================================================
+
+    const HuggingChatApi = {
+        conversationId() {
+            const u = (typeof location !== 'undefined' && location.href) || '';
+            const m = u.match(/huggingface\.co\/chat\/conversation\/([0-9a-f-]+)/i);
+            return m ? m[1] : null;
+        },
+
+        async getConversation(id) {
+            // document.cookie auth; public conversation readable with session cookie
+            return apiFetch(`/chat/conversation/${id}`, { accept: 'application/json' });
+        },
+
+        normalize(data) {
+            const conv = emptyConversation();
+            conv.source = 'api';
+            conv.title = data.title || 'HuggingChat export';
+            const msgs = (data.messages || []).filter(m => m.content);
+            let idx = 0;
+            for (const m of msgs) {
+                conv.messages.push({
+                    index: ++idx, role: m.role === 'user' ? 'user' : 'model', kind: 'response',
+                    text: (m.content || '').trim(), thinking: '', code: '', codeResult: '',
+                    images: [], timestamp: m.createdAt || '', model: m.model || ''
+                });
+            }
+            return conv;
+        },
+
+        async build() {
+            const id = this.conversationId();
+            if (!id) return { error: 'No conversation selected — open huggingface.co/chat/conversation/… first.' };
+            const data = await this.getConversation(id);
+            if (!data || !Array.isArray(data.messages)) return { error: 'HuggingChat API fetch failed (logged out?).' };
+            return { conv: this.normalize(data) };
+        }
+    };
+
+    const CharacterAIApi = {
+        token() {
+            // __NEXT_DATA__ page props token (Back Up Character.AI technique)
+            try {
+                const nd = document.getElementById('__NEXT_DATA__');
+                if (nd) {
+                    const j = JSON.parse(nd.textContent);
+                    const t = j && j.props && j.props.pageProps && j.props.pageProps.token;
+                    if (t) return t;
+                }
+            } catch (e) {}
+            return null;
+        },
+
+        headers() {
+            const t = this.token();
+            return t ? { Authorization: `Token ${t}` } : {};
+        },
+
+        async listChats() {
+            return apiFetch('https://neo.character.ai/chats/recent/', { headers: this.headers() });
+        },
+
+        async getTurns(chatId) {
+            // cursor-paged; first page without next_token
+            return apiFetch(`https://neo.character.ai/turns/${chatId}/`, { headers: this.headers() });
+        },
+
+        normalize(turns, title) {
+            const conv = emptyConversation();
+            conv.source = 'api';
+            conv.title = title || 'Character.AI export';
+            // raw turns: {turn_key, candidates:[{content, ...}]}
+            const list = Array.isArray(turns) ? turns : (turns.turns || []);
+            let idx = 0;
+            for (const t of list) {
+                const c = t.candidates && t.candidates[0];
+                if (!c || !c.content) continue;
+                conv.messages.push({
+                    index: ++idx, role: t.author && t.author.is_human ? 'user' : 'model', kind: 'response',
+                    text: (c.content || '').trim(), thinking: '', code: '', codeResult: '',
+                    images: [], timestamp: (t.created_at && t.created_at.timestamp) ? Math.round(t.created_at.timestamp * 1000) : '',
+                    model: 'character.ai'
+                });
+            }
+            return conv;
+        },
+
+        async build() {
+            const id = this.conversationId();
+            if (!id) return { error: 'No chat selected — open character.ai/chat2/… or /chat/… first.' };
+            const turns = await this.getTurns(id);
+            if (!turns) return { error: 'Character.AI API fetch failed (token expired?).' };
+            return { conv: this.normalize(turns, document.title) };
+        },
+
+        conversationId() {
+            const u = (typeof location !== 'undefined' && location.href) || '';
+            const m = u.match(/character\.ai\/chat2\/c\/([0-9a-f-]+)/i) || u.match(/character\.ai\/chat\/([0-9a-f-]+)/i);
+            return m ? m[1] : null;
+        }
+    };
+
+    const SakanaApi = {
+        conversationId() {
+            const u = (typeof location !== 'undefined' && location.href) || '';
+            const m = u.match(/sakana\.ai\/conversation\/([0-9a-f-]+)/i) || u.match(/\/conversation\/([0-9a-f-]+)/i);
+            return m ? m[1] : null;
+        },
+
+        // Sakana wraps reasoning in <plan>/<think> and the answer in <answer>
+        splitContent(text) {
+            const thinking = (text.match(/<think>([\s\S]*?)<\/think>/) || [])[1] || '';
+            let body = text
+                .replace(/<plan>[\s\S]*?<\/plan>/g, '')
+                .replace(/<think>[\s\S]*?<\/think>/g, '')
+                .replace(/<answer>([\s\S]*?)<\/answer>/g, '$1')
+                .replace(/<\/?[a-z_]+>/g, '').trim();
+            return { thinking: thinking.trim(), body };
+        },
+
+        normalize(data) {
+            const conv = emptyConversation();
+            conv.source = 'api';
+            conv.title = data.title || data.name || 'Sakana AI export';
+            const msgs = data.messages || data.chat_messages || [];
+            let idx = 0;
+            for (const m of msgs) {
+                const raw = m.content || m.text || '';
+                if (!raw) continue;
+                const { thinking, body } = this.splitContent(raw);
+                conv.messages.push({
+                    index: ++idx, role: m.role === 'user' ? 'user' : 'model', kind: 'response',
+                    text: body, thinking, code: '', codeResult: '', images: [],
+                    timestamp: m.created_at || '', model: m.model || ''
+                });
+            }
+            return conv;
+        },
+
+        async build() {
+            const id = this.conversationId();
+            if (!id) return { error: 'No conversation selected — open chat.sakana.ai/conversation/… first.' };
+            const data = await apiFetch(`/api/v2/conversations/${id}`, { accept: 'application/json' });
+            if (!data) return { error: 'Sakana API fetch failed.' };
+            return { conv: this.normalize(data) };
+        }
+    };
+
+    const StepFunApi = {
+        conversationId() {
+            const u = (typeof location !== 'undefined' && location.href) || '';
+            const m = u.match(/(?:studio\.stepfun\.ai|chat\.stepfun\.com)\/playground\/([0-9a-zA-Z-]+)/i);
+            return m ? m[1] : null;
+        },
+
+        headers() {
+            const h = {
+                'connect-protocol-version': '1',
+                'oasis-appid': '20700',
+                'oasis-platform': 'web'
+            };
+            try {
+                const wid = localStorage.getItem('web_id');
+                if (wid) h['oasis-webid'] = wid;
+            } catch (e) {}
+            return h;
+        },
+
+        async listConversations() {
+            return apiFetch('/api/step.openapi.devcenter.Dashboard/ListConversations', {
+                method: 'POST', headers: this.headers(), accept: 'application/json'
+            });
+        },
+
+        async build() {
+            // Connect-RPC list -> find current conversation by id -> fetch turns
+            const id = this.conversationId();
+            const list = await this.listConversations();
+            const conversations = (list && (list.conversations || list.items)) || [];
+            const conv = id ? conversations.find(c => c.conversationId === id || c.id === id)
+                            : conversations[0];
+            if (!conv) return { error: 'StepFun API returned no conversations (logged out?).' };
+            const data = await apiFetch(`/api/step.openapi.devcenter.Dashboard/GetConversation?id=${conv.conversationId || conv.id}`, {
+                method: 'POST', headers: this.headers(), accept: 'application/json'
+            });
+            const messages = (data && (data.messages || data.turns)) || [];
+            if (!messages.length) return { error: 'StepFun API returned no messages.' };
+            const out = emptyConversation();
+            out.source = 'api';
+            out.title = conv.title || conv.name || 'StepFun export';
+            let idx = 0;
+            for (const m of messages) {
+                out.messages.push({
+                    index: ++idx, role: m.role === 'user' || m.userRole ? 'user' : 'model', kind: 'response',
+                    text: (m.content || m.text || '').trim(), thinking: '', code: '', codeResult: '',
+                    images: [], timestamp: m.createdAt || '', model: m.model || ''
+                });
+            }
+            return { conv: out };
+        }
+    };
+
+    // Platforms where the NetSniffer is the API-grade engine (unknown internals).
+    const SNIFFER_PLATFORMS = new Set([
+        'notrack', 'metaai', 'manus', 'orbio', 'genspark', 'storm',
+        'venice', 'chatglm', 'notebooklm', 'generic',
+        // v2.6: DOM-fallback grade
+        'gaim', 'pi', 'kagi', 'stepfun'
+    ]);
+
+    function hasNativeApiEngine() {
+        return Object.prototype.hasOwnProperty.call(API_ENGINES, PLATFORM.id);
+    }
+
+    function isSnifferPlatform() {
+        return SNIFFER_PLATFORMS.has(PLATFORM.id);
+    }
+
+    // v2: API-first capture chain for a conversation
+    async function buildConversationFromAPI() {
+        try {
+            if (Object.prototype.hasOwnProperty.call(API_ENGINES, PLATFORM.id)) {
+                const built = await API_ENGINES[PLATFORM.id]();
+                if (built && built.conv && built.conv.messages && built.conv.messages.length > 0) return built;
+                if (built && built.error) log(`API engine: ${built.error}`, 'warn');
+            }
+        } catch (e) {
+            log(`API engine failed (${e.message}) — falling back.`, 'warn');
+        }
+        return null;
+    }
+
+    //================================================================================
+    // v2 QOL FEATURES — toggleable quality-of-life utilities (researched from
+    // ChatGPT Auto-Continue / Wide Screen / anti-logout keep-alive scripts,
+    // Lanforia token HUD, Claude Zen / wide CSS, copy-code-button scripts).
+    // All are individually toggleable in Settings and/or via GM menu commands.
+    //================================================================================
+
+    //================================================================================
+    // GENERIC TURBO — DOM pruning virtualization, now on EVERY platform
+    // (generalized from the Google AI Studio Ultimate Optimizer UI script:
+    //  MAX_VISIBLE hide -> beyond MAX_CACHE detach to RAM; ShadowStore keeps
+    //  exports complete even when nodes are pruned from the DOM).
+    //================================================================================
+
+    const GenericTurbo = {
+        enabled: false,
+        suspended: false,   // v2.2: true while an export walks the DOM (no pruning races)
+        BASE_MAX_VISIBLE: 35,
+        MAX_VISIBLE: 35,
+        MAX_CACHE: 50,
+        RESTORE_COUNT: 10,
+        hiddenMessages: [],
+        detachedMessages: [],
+        containerRef: null,
+        observer: null,
+        shadow: new Map(),        // el -> normalized turn snapshot (for export integrity)
+        lastSig: new Map(),       // el -> signature (cheap change detection)
+        lastRun: 0,
+
+        // Platform-specific turn selectors; falls back to the generic adapter's.
+        turnSelector() {
+            const table = {
+                aistudio: 'ms-chat-turn',
+                chatgpt: '[data-testid^="conversation-turn-"]',
+                claude: '[data-testid="user-message"], .font-claude-message, .font-claude',
+                gemini: 'user-query, model-response, .query-content, .model-response-text',
+                grok: '.message-bubble, [data-message-id]',
+                deepseek: '.ds-markdown, .ds-message, [class*="message-item"]',
+                qwen: '[class*="chat-message"]',
+                zai: '[id^="message-"]:not([id$="-start"])', // verified live on chat.z.ai
+                chatglm: '[id^="message-"]:not([id$="-start"]), [class*="message-item"]',
+                kimi: '[class*="chat-item"], [class*="message"]',
+                poe: '[class*="MessageBubble"], [class*="message"]',
+                metaai: '[role="article"], [class*="msg"]',
+                venice: '[class*="message"], [class*="chat-item"]',
+                notrack: '[class*="message"], [class*="chat-item"]',
+                manus: '[class*="message"], [class*="bubble"]',
+                lmarena: '[class*="message"], [class*="turn"]',
+                orbio: '[class*="message"], [class*="bubble"]',
+                genspark: '[class*="message"], [class*="chat"]',
+                storm: '[class*="message"], [class*="chat"]'
+            };
+            return table[PLATFORM.id] || 'ms-chat-turn, [data-testid^="conversation-turn"], [class*="message-item"], [id^="message-"]:not([id$="-start"])';
+        },
+
+        getMessages() {
+            try {
+                const all = Array.from(document.querySelectorAll(this.turnSelector()));
+                // v2.2.1: drop "container" matches — an element that itself contains
+                // other matched turns (e.g. a chat dock whose class contains "message").
+                // Pruning/hiding such an element would collapse the whole chat, and it
+                // phantom-duplicates the export. Keeps only leaf-level turn elements.
+                return all.filter(el => !all.some(o => o !== el && el.contains(o)));
+            } catch (e) { return []; }
+        },
+
+        // ShadowStore: capture normalized content BEFORE detaching (Optimizer UI
+        // exportedTurns pattern — signature-based, debounced capture).
+        captureShadow(el) {
+            try {
+                const role = this.roleOf(el);
+                const text = (el.innerText || el.textContent || '').trim();
+                if (!text) return;
+                const sig = `${role}:${text.length}`;
+                if (this.lastSig.get(el) === sig) return;
+                this.lastSig.set(el, sig);
+                this.shadow.set(el, {
+                    role,
+                    markdown: htmlToMarkdown(el).replace(/\n{3,}/g, '\n\n').trim() || text,
+                    text
+                });
+            } catch (e) { /* ignore */ }
+        },
+
+        roleOf(el) {
+            const adapter = getAdapter();
+            const r = roleForGenericTurn(el, adapter);
+            return r || 'model';
+        },
+
+        optimizeDOM() {
+            if (!this.enabled || this.suspended) return;
+            const now = performance.now();
+            if (now - this.lastRun < 150) return;    // rate-limit DOM passes
+            this.lastRun = now;
+
+            const messages = this.getMessages();
+            if (messages.length <= this.MAX_VISIBLE) {
+                // Everything visible: reset hidden state, keep shadow store
+                messages.forEach(el => { if (el.style.display === 'none') el.style.display = ''; });
+                this.hiddenMessages = [];
+                return;
+            }
+
+            // capture into shadow BEFORE hiding/detaching (export integrity)
+            const toHide = messages.length - this.MAX_VISIBLE;
+            this.hiddenMessages = [];
+            messages.forEach((el, index) => {
+                if (index < toHide) {
+                    this.captureShadow(el);
+                    if (el.style.display !== 'none') el.style.display = 'none';
+                    this.hiddenMessages.push(el);
+                } else if (el.style.display === 'none') {
+                    el.style.display = '';
+                }
+            });
+
+            if (this.hiddenMessages.length > this.MAX_CACHE) {
+                const excess = this.hiddenMessages.length - this.MAX_CACHE;
+                const toPurge = this.hiddenMessages.slice(0, excess);
+                toPurge.forEach(el => {
+                    this.captureShadow(el);
+                    if (!this.containerRef && el.parentNode) this.containerRef = el.parentNode;
+                    el.remove();
+                    this.detachedMessages.push(el);
+                });
+                this.hiddenMessages = this.hiddenMessages.slice(excess);
+            }
+            StatsHUD.update();
+            updateTurboRestoreChip();
+        },
+
+        restoreFullDOM() {
+            const current = this.getMessages();
+            const reference = current.length > 0 ? current[0] : null;
+            const container = reference ? reference.parentNode : this.containerRef;
+            if (this.detachedMessages.length > 0 && container) {
+                this.detachedMessages.forEach(el => {
+                    if (reference) container.insertBefore(el, reference);
+                    else container.appendChild(el);
+                });
+                this.detachedMessages = [];
+            }
+            this.getMessages().forEach(el => { el.style.display = ''; });
+            this.hiddenMessages = [];
+            StatsHUD.update();
+            updateTurboRestoreChip();
+        },
+
+        restoreBatch() {
+            const totalAvailable = this.hiddenMessages.length + this.detachedMessages.length;
+            if (totalAvailable === 0) {
+                showToast('All history is already visible.', 'info');
+                return;
+            }
+            const count = Math.min(this.RESTORE_COUNT, totalAvailable);
+            this.MAX_VISIBLE += count;
+            const needed = this.MAX_VISIBLE - this.getMessages().length;
+            if (needed > 0 && this.detachedMessages.length > 0) {
+                const toReattach = this.detachedMessages.splice(-Math.min(needed, this.detachedMessages.length));
+                const reference = this.getMessages()[0];
+                if (reference && reference.parentNode) {
+                    toReattach.forEach(el => reference.parentNode.insertBefore(el, reference));
+                } else if (this.containerRef) {
+                    toReattach.forEach(el => this.containerRef.appendChild(el));
+                }
+            }
+            this.optimizeDOM();
+            showToast(`Restored ${count} message(s).`, 'info');
+        },
+
+        // Merge shadow-captured turns with a DOM-extracted conversation so exports
+        // stay complete after pruning (Optimizer UI "exportedTurns" merge pattern).
+        mergeIntoConv(conv) {
+            if (!conv || !conv.messages) return conv;
+            if (this.shadow.size === 0) return conv;
+            const domTexts = new Set(conv.messages.map(m => (m.text || '').slice(0, 120)));
+            let added = 0;
+            for (const [el, snap] of this.shadow) {
+                if (el.isConnected) continue;              // still in DOM: captured by DOM pass
+                if (domTexts.has((snap.markdown || '').slice(0, 120))) continue;
+                if (!snap.markdown || !snap.markdown.trim()) continue;
+                conv.messages.push({
+                    index: conv.messages.length + 1,
+                    role: snap.role,
+                    kind: snap.role === 'user' ? 'user' : 'response',
+                    text: snap.markdown,
+                    thinking: '', code: '', codeResult: '', images: [],
+                    shadow: true
+                });
+                added++;
+            }
+            // Re-sort by timestamp if available, else keep DOM-order then shadow
+            conv.messages.sort((a, b) => String(a.timestamp || '').localeCompare(String(b.timestamp || '')));
+            conv.messages.forEach((m, i) => { m.index = i + 1; });
+            if (added > 0) log(`ShadowStore merged ${added} pruned message(s) into the export.`, 'success');
+            return conv;
+        },
+
+        attach() {
+            if (this.observer) return;
+            const run = debounce(() => this.optimizeDOM(), 300);
+            this.observer = new MutationObserver((muts) => {
+                if (!this.enabled) return;
+                run();
+            });
+            this.observer.observe(document.body, { childList: true, subtree: true });
+            setTimeout(() => this.optimizeDOM(), 2000);
+            log(`GenericTurbo attached on ${PLATFORM.label} (selector: ${this.turnSelector()}).`, 'info');
+        },
+
+        setEnabled(on) {
+            this.enabled = !!on;
+            if (this.enabled) {
+                this.attach();
+            } else {
+                this.restoreFullDOM();
+                if (this.observer) { this.observer.disconnect(); this.observer = null; }
+            }
+        }
+    };
+
+    //================================================================================
+    // AUTOPIN — keep the chat pinned to the bottom while streaming
+    //================================================================================
+
+    const AutoPin = {
+        enabled: false,
+        pin: false,
+        scrollListener: null,
+        observer: null,
+
+        start() {
+            if (this.enabled) return;
+            this.enabled = true;
+            this.pin = true;
+            const scroller = findGenericScroller ? findGenericScroller() : document.documentElement;
+            if (scroller) {
+                // unpin when the user scrolls up > 120px from bottom
+                this.scrollListener = () => {
+                    const el = scroller === document.documentElement ? document.documentElement : scroller;
+                    const distance = el.scrollHeight - el.scrollTop - el.clientHeight;
+                    this.pin = distance < 120;
+                };
+                scroller.addEventListener('scroll', this.scrollListener, { passive: true });
+            }
+            const tick = () => {
+                if (!this.enabled) return;
+                if (this.pin) {
+                    try {
+                        const el = scroller === document.documentElement ? document.documentElement : scroller;
+                        el.scrollTop = el.scrollHeight;
+                    } catch (e) {}
+                }
+                setTimeout(tick, 600);
+            };
+            tick();
+            showToast('AutoPin: chat stays pinned to the bottom (scroll up to release).', 'success');
+        },
+
+        stop() {
+            this.enabled = false;
+            this.pin = false;
+            if (this.scrollListener) {
+                try { (findGenericScroller ? findGenericScroller() : document.documentElement).removeEventListener('scroll', this.scrollListener); } catch (e) {}
+            }
+        },
+
+        toggle() {
+            if (this.enabled) this.stop(); else this.start();
+            CONFIG.AUTOPIN = this.enabled;
+            saveSettings();
+        }
+    };
+
+    //================================================================================
+    // COPY-CODE — copy buttons on every <pre> (ChatGPT copy-button scripts style)
+    //================================================================================
+
+    const CopyCode = {
+        enabled: false,
+        observer: null,
+        MAX_HEIGHT: 480,
+
+        start() {
+            if (this.enabled) return;
+            this.enabled = true;
+            const scan = debounce(() => this.decorate(), 400);
+            this.observer = new MutationObserver(() => { if (this.enabled) scan(); });
+            this.observer.observe(document.body, { childList: true, subtree: true });
+            this.decorate();
+        },
+
+        stop() {
+            this.enabled = false;
+            if (this.observer) { this.observer.disconnect(); this.observer = null; }
+            document.querySelectorAll('.powerllm-copy-btn').forEach(b => b.remove());
+            document.querySelectorAll('.powerllm-code-label').forEach(b => b.remove());
+        },
+
+        decorate() {
+            const pres = document.querySelectorAll('pre');
+            for (const pre of pres) {
+                if (pre.__powerllmDecorated) continue;
+                // skip pre's inside our own UI
+                if (pre.closest && pre.closest('.settings-panel, .msg-picker, #powerllm-fab')) continue;
+                pre.__powerllmDecorated = true;
+                this.decoratePre(pre);
+            }
+        },
+
+        decoratePre(pre) {
+            if (!pre.parentElement) return;
+            const wrapper = document.createElement('div');
+            wrapper.className = 'powerllm-code-wrap';
+            pre.parentElement.insertBefore(wrapper, pre);
+            wrapper.appendChild(pre);
+
+            const bar = document.createElement('div');
+            bar.className = 'powerllm-code-bar';
+            if (CONFIG.COPY_CODE_LABEL) {
+                const lang = (pre.querySelector('code') ? pre.querySelector('code').className : '')
+                    .match(/language-([\w-]+)/);
+                const label = document.createElement('span');
+                label.className = 'powerllm-code-label';
+                label.textContent = lang ? lang[1] : 'code';
+                bar.appendChild(label);
+            }
+            const copyBtn = document.createElement('button');
+            copyBtn.className = 'powerllm-copy-btn';
+            copyBtn.type = 'button';
+            copyBtn.textContent = '⧉';
+            copyBtn.title = 'Copy code (PowerLLM)';
+            copyBtn.addEventListener('click', (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                const code = pre.querySelector('code') || pre;
+                copyTextToClipboard(code.textContent || '').then(() => {
+                    copyBtn.textContent = '✓';
+                    setTimeout(() => { copyBtn.textContent = '⧉'; }, 1200);
+                }).catch(() => { copyBtn.textContent = '✕'; });
+            });
+            bar.appendChild(copyBtn);
+            wrapper.appendChild(bar);
+
+            // Auto-collapse very long code blocks (toggleable)
+            if (CONFIG.AUTO_COLLAPSE_CODE && pre.textContent && pre.textContent.length > 3000) {
+                wrapper.classList.add('powerllm-collapsed');
+                const more = document.createElement('button');
+                more.className = 'powerllm-expand-btn';
+                more.type = 'button';
+                more.textContent = '▸ expand long code';
+                more.addEventListener('click', () => {
+                    wrapper.classList.toggle('powerllm-collapsed');
+                    more.textContent = wrapper.classList.contains('powerllm-collapsed') ? '▸ expand long code' : '▾ collapse code';
+                });
+                wrapper.appendChild(more);
+            }
+        },
+
+        toggle() {
+            if (this.enabled) this.stop(); else this.start();
+            CONFIG.COPY_CODE = this.enabled;
+            saveSettings();
+        }
+    };
+
+    //================================================================================
+    // WIDE MODE — CSS injection for a wider chat column (wide-screen scripts style)
+    //================================================================================
+
+    const WideMode = {
+        styleEl: null,
+        // v2.6 rewrite. The old broad selectors ('[class*="max-w"]', 'main') either
+        // missed the real width-capping elements (no effect on most sites) or hit
+        // containers that should size to their content — on z.ai the 96% cap made
+        // the turn column NARROWER than before ("makes things smaller").
+        // New rules come from the 4 verified widescreen scripts in the catalog:
+        //  - GF 494023 (Widescreen Ultra Fast): .text-token-text-primary>div>div
+        //  - GF 564598 (ChatGPT Ultimate): override CSS vars --thread-content-max-width
+        //  - GF 513461 (Wide Screen): escaped Tailwind .xl\:max-w-\[48rem\]
+        //  - GF 534072 (3-platform WideScreen): per-host rules, --userscript-claude-width
+        // Key principle: only WIDEN (max-width:100% on capped elements). Never set
+        // width on flexible containers, never cap something that was uncapped.
+        cssForPlatform() {
+            const css = {
+                // ChatGPT: CSS-var override + direct message-column selectors
+                chatgpt: [
+                    ':root, body, article, .text-base { --thread-content-margin: 0 !important; --thread-content-max-width: 100% !important; }',
+                    'div[class*="max-w-(--thread-content-max-width)"] { max-width: 100% !important; }',
+                    '.text-token-text-primary > div > div { max-width: 100% !important; }',
+                    '.min-w-fit > div { max-width: 100% !important; }',
+                    '.agent-turn, .text-message, .markdown > * { max-width: 100% !important; }',
+                    // escaped Tailwind utility classes (GF 513461 technique)
+                    '.md\\:max-w-3xl, .lg\\:max-w-\\[40rem\\], .xl\\:max-w-\\[48rem\\] { max-width: 100% !important; }'
+                ].join('\n'),
+                // Claude: the message column is .mx-auto.max-w-3xl (or max-w-7xl on
+                // current UI); widen exactly that column, leave main alone.
+                claude: [
+                    '.mx-auto.max-w-3xl, main [class~="max-w-3xl"], [class*="lg:max-w-3xl"], main [class~="max-w-7xl"] { max-width: var(--userscript-claude-width, 92vw) !important; }',
+                    // inner text wrappers inside the column
+                    '[data-testid="composer"] .mx-auto, main div[class*="flex-col"] .mx-auto { max-width: 100% !important; }'
+                ].join('\n'),
+                // Gemini: Angular Material layout — sidenav content must go 100%
+                gemini: 'mat-sidenav-content, .main-content, main, .conversation-container { width: 100% !important; max-width: 100% !important; }',
+                aistudio: 'ms-chat-scroll-region, ms-chat-window { max-width: 100% !important; width: 100% !important; }',
+                grok: 'main [class*="mx-auto"][class*="max-w"], main .mx-auto.max-w-3xl { max-width: 100% !important; }',
+                deepseek: '.cds-scroll-view [class*="max-w-"], main [class*="mx-auto"][class*="max-w"] { max-width: 100% !important; }',
+                // z.ai FIX: previously [class*="max-w-[768px]"] { max-width:96% }
+                // shrank the column (96% < the original fixed 768-854px on wide
+                // screens, and it also capped content-sized containers). Correct
+                // approach: OVERRIDE the fixed cap to none and let the column
+                // stretch — while forcing the centering wrapper to allow it.
+                zai: [
+                    '[class*="max-w-[768px]"], [class*="max-w-[808px]"], [class*="max-w-[854px]"], [class*="max-w-[894px]"] { max-width: none !important; }',
+                    // keep inner prose from re-imposing a narrower measure
+                    '[class*="max-w-[768px]"] > *, [class*="max-w-[808px]"] > * { max-width: none !important; }'
+                ].join('\n'),
+                generic: [
+                    'main, [class*="message-list"], [class*="chat-container"] { max-width: 100% !important; }',
+                    'main [class*="mx-auto"][class*="max-w-"], main .max-w-3xl, main .max-w-2xl { max-width: 100% !important; }'
+                ].join('\n')
+            };
+            return css[PLATFORM.id] || css.generic;
+        },
+
+        // Re-apply on SPA route changes (UltraWide 557270 technique): most sites
+        // re-mount the DOM and some strip inline layout; a light observer keeps
+        // the style effective. The <style> itself persists in <head>, so this is
+        // only needed for platforms that rewrite the container nodes.
+        enable() {
+            if (this.styleEl) return;
+            this.styleEl = document.createElement('style');
+            this.styleEl.id = 'powerllm-wide';
+            this.styleEl.textContent = `/* PowerLLM Wide Mode v2.6 */\n${this.cssForPlatform()}`;
+            document.head.appendChild(this.styleEl);
+        },
+
+        disable() {
+            if (this.styleEl) { this.styleEl.remove(); this.styleEl = null; }
+        },
+
+        toggle() {
+            CONFIG.WIDE_MODE = !CONFIG.WIDE_MODE;
+            saveSettings();
+            if (CONFIG.WIDE_MODE) this.enable(); else this.disable();
+            showToast(`Wide mode ${CONFIG.WIDE_MODE ? 'ON' : 'OFF'}.`, 'info');
+        }
+    };
+
+    //================================================================================
+    // KEEP-ALIVE — anti-idle heartbeat (keep-awake scripts style)
+    //================================================================================
+
+    const KeepAlive = {
+        timer: null,
+        // cheap endpoints that refresh the session without side effects
+        pingTargets() {
+            return {
+                chatgpt: () => apiFetch('/api/auth/session', { accept: 'application/json' }).catch(() => {}),
+                claude: () => apiFetch('/api/organizations', { accept: 'application/json' }).catch(() => {}),
+                gemini: () => fetch(location.pathname, { credentials: 'same-origin' }).catch(() => {}),
+                deepseek: () => apiFetch('/api/v0/chat_session/fetch_page?count=1', { accept: 'application/json' }).catch(() => {}),
+                aistudio: () => fetch(location.pathname, { credentials: 'same-origin' }).catch(() => {})
+            };
+        },
+
+        start() {
+            if (this.timer) return;
+            const targets = this.pingTargets();
+            const ping = targets[PLATFORM.id] || (() => fetch(location.pathname, { credentials: 'same-origin' }).catch(() => {}));
+            this.timer = setInterval(ping, 4 * 60 * 1000);   // every 4 min
+            showToast('Keep-alive: session heartbeat every 4 minutes.', 'success');
+            log('Keep-alive started.', 'success');
+        },
+
+        stop() {
+            if (this.timer) { clearInterval(this.timer); this.timer = null; }
+            log('Keep-alive stopped.', 'info');
+        },
+
+        toggle() {
+            CONFIG.KEEP_ALIVE = !CONFIG.KEEP_ALIVE;
+            saveSettings();
+            if (CONFIG.KEEP_ALIVE) this.start(); else this.stop();
+            showToast(`Keep-alive ${CONFIG.KEEP_ALIVE ? 'ON' : 'OFF'}.`, 'info');
+        }
+    };
+
+    //================================================================================
+    // AUTO-CONTINUE — auto-click "Continue generating" when it appears
+    // (ChatGPT Auto Continue script pattern, selector-per-platform)
+    //================================================================================
+
+    const AutoContinue = {
+        enabled: false,
+        observer: null,
+
+        selectors() {
+            return {
+                chatgpt: 'button:has(.arrow-right), button[data-testid="continue-button"], [class*="continue"]',
+                claude: 'button[aria-label*="continue" i], [class*="retry"]',
+                generic: 'button[class*="continue" i], button[aria-label*="continue" i]'
+            };
+        },
+
+        start() {
+            if (this.enabled) return;
+            this.enabled = true;
+            const tryClick = debounce(() => this.findAndClick(), 1500);
+            this.observer = new MutationObserver(() => { if (this.enabled) tryClick(); });
+            this.observer.observe(document.body, { childList: true, subtree: true });
+            this.findAndClick();
+        },
+
+        findAndClick() {
+            const table = this.selectors();
+            const sel = table[PLATFORM.id] || table.generic;
+            try {
+                const btns = document.querySelectorAll(sel);
+                for (const b of btns) {
+                    const label = (b.textContent || b.getAttribute('aria-label') || '').toLowerCase();
+                    if (/continue|继续|continua/.test(label)) {
+                        b.click();
+                        showToast('Auto-continue: clicked the continue button.', 'info');
+                        return;
+                    }
+                }
+            } catch (e) { /* selector invalid on this platform — ignore */ }
+        },
+
+        stop() {
+            this.enabled = false;
+            if (this.observer) { this.observer.disconnect(); this.observer = null; }
+        },
+
+        toggle() {
+            if (this.enabled) this.stop(); else this.start();
+            CONFIG.AUTO_CONTINUE = this.enabled;
+            saveSettings();
+        }
+    };
+
+    //================================================================================
+    // STATS HUD — floating stats strip (Lanforia telemetry + token estimate)
+    //================================================================================
+
+    const StatsHUD = {
+        el: null,
+        updateTimer: null,
+
+        ensure() {
+            if (this.el && this.el.isConnected) return this.el;
+            this.el = document.createElement('div');
+            this.el.id = 'powerllm-stats-hud';
+            this.el.title = 'PowerLLM stats (chars / words / est. tokens / messages)';
+            document.body.appendChild(this.el);
+            return this.el;
+        },
+
+        current() {
+            const info = detectMessageCount ? detectMessageCount() : { count: 0 };
+            // AI Studio uses its own ms-chat-turn Turbo; other platforms use GenericTurbo
+            const turns = IS_AISTUDIO && typeof Turbo !== 'undefined' && Turbo.getMessages
+                ? Turbo.getMessages().length
+                : (GenericTurbo.getMessages ? GenericTurbo.getMessages().length : info.count);
+            const text = this.collectText();
+            return {
+                turns,
+                chars: text.length,
+                words: text.split(/\s+/).filter(Boolean).length,
+                tokens: estimateTokens(text)
+            };
+        },
+
+        collectText() {
+            try {
+                const sel = GenericTurbo.turnSelector ? GenericTurbo.turnSelector() : 'ms-chat-turn';
+                return Array.from(document.querySelectorAll(sel))
+                    .map(el => el.innerText || '')
+                    .join(' ');
+            } catch (e) { return ''; }
+        },
+
+        update() {
+            if (!CONFIG.TOKEN_HUD) { if (this.el) this.el.remove(); return; }
+            const el = this.ensure();
+            const s = this.current();
+            el.textContent = `💬 ${s.turns} · ${formatSize(s.chars)} · ~${s.tokens.toLocaleString()} tokens`;
+        },
+
+        start() {
+            if (this.updateTimer) return;
+            this.update();
+            this.updateTimer = setInterval(() => this.update(), 5000);
+        },
+
+        stop() {
+            if (this.updateTimer) { clearInterval(this.updateTimer); this.updateTimer = null; }
+            if (this.el) this.el.remove();
+        },
+
+        toggle() {
+            CONFIG.TOKEN_HUD = !CONFIG.TOKEN_HUD;
+            saveSettings();
+            if (CONFIG.TOKEN_HUD) this.start(); else this.stop();
+            showToast(`Token HUD ${CONFIG.TOKEN_HUD ? 'ON' : 'OFF'}.`, 'info');
+        }
+    };
+
+    //================================================================================
+    // ZEN MODE — hide sidebars / distractions (Claude Zen style, CSS only)
+    //================================================================================
+
+    const ZenMode = {
+        styleEl: null,
+
+        cssForPlatform() {
+            const css = {
+                chatgpt: '#companion-button, aside, nav[aria-label="Chat history"] { display: none !important; }',
+                claude: 'aside, [data-testid="sidebar"] { display: none !important; }',
+                gemini: 'aside, [class*="sidebar"] { display: none !important; }',
+                generic: 'aside, nav, [class*="sidebar"], [class*="side-nav"] { display: none !important; }'
+            };
+            return css[PLATFORM.id] || css.generic;
+        },
+
+        enable() {
+            if (this.styleEl) return;
+            this.styleEl = document.createElement('style');
+            this.styleEl.id = 'powerllm-zen';
+            this.styleEl.textContent = `/* PowerLLM Zen Mode */ ${this.cssForPlatform()}`;
+            document.head.appendChild(this.styleEl);
+        },
+
+        disable() {
+            if (this.styleEl) { this.styleEl.remove(); this.styleEl = null; }
+        },
+
+        toggle() {
+            CONFIG.ZEN_MODE = !CONFIG.ZEN_MODE;
+            saveSettings();
+            if (CONFIG.ZEN_MODE) this.enable(); else this.disable();
+            showToast(`Zen mode ${CONFIG.ZEN_MODE ? 'ON' : 'OFF'}.`, 'info');
+        }
+    };
+
+    //================================================================================
+    // QOL BOOT — apply enabled features on load (called from initialize())
+    //================================================================================
+
+    function bootQOL() {
+        if (CONFIG.COPY_CODE) CopyCode.start();
+        if (CONFIG.WIDE_MODE) WideMode.enable();
+        if (CONFIG.ZEN_MODE) ZenMode.enable();
+        if (CONFIG.KEEP_ALIVE) KeepAlive.start();
+        if (CONFIG.AUTO_CONTINUE) AutoContinue.start();
+        if (CONFIG.AUTOPIN) AutoPin.start();
+        if (CONFIG.TOKEN_HUD) StatsHUD.start();
+
+        // Turbo v2: run on every platform, using the AI-Studio Turbo object when
+        // available (identical semantics), GenericTurbo elsewhere.
+        if (CONFIG.TURBO_ENABLED) {
+            GenericTurbo.BASE_MAX_VISIBLE = CONFIG.TURBO_MAX_VISIBLE || 35;
+            GenericTurbo.MAX_VISIBLE = CONFIG.TURBO_MAX_VISIBLE || 35;
+            GenericTurbo.MAX_CACHE = CONFIG.TURBO_MAX_CACHE || 50;
+            GenericTurbo.RESTORE_COUNT = CONFIG.TURBO_RESTORE_COUNT || 10;
+            if (IS_AISTUDIO) {
+                // AI Studio keeps its own Turbo (ms-chat-turn specific + raw-mode interplay)
+            } else {
+                GenericTurbo.setEnabled(true);
+            }
+        }
+    }
+
+    //================================================================================
+    // v2 BRANCH EXPLORER — visual tree of regenerations/edits with jump-to-branch.
+    // Claude: full superclaude-style API tree + PUT current_leaf_message_uuid jump.
+    // ChatGPT: read-only mapping tree from the backend API.
+    // DeepSeek/Grok/Qwen/Z.ai: read-only parent-id chain visualizer.
+    //================================================================================
+
+    const BranchExplorer = {
+        overlay: null,
+        tree: null,          // { byUuid, childrenOf } index
+        convData: null,      // raw API conversation
+        selected: null,
+        query: '',
+        mode: 'preview',     // 'preview' | 'tree'
+
+        // ---------- shared DOM ----------
+        open() {
+            if (this.overlay) { this.close(); return; }
+            const data = BranchTrees.load();
+            if (!data) {
+                showToast('Branch Explorer needs a supporting conversation (Claude / ChatGPT / DeepSeek / Grok / Qwen / Z.ai).', 'warn');
+                return;
+            }
+            this.render();
+        },
+
+        close() {
+            if (this.overlay) { this.overlay.remove(); this.overlay = null; }
+            this.tree = null; this.convData = null; this.selected = null;
+        },
+
+        render() {
+            const overlay = document.createElement('div');
+            overlay.id = 'powerllm-branch-overlay';
+            const modal = document.createElement('div');
+            modal.id = 'powerllm-branch-modal';
+
+            const header = document.createElement('div');
+            header.className = 'branch-header';
+            const title = document.createElement('strong');
+            title.textContent = '🌳 Branch Explorer';
+            const sub = document.createElement('span');
+            sub.className = 'branch-sub';
+            header.appendChild(title);
+            header.appendChild(sub);
+            const closeBtn = document.createElement('button');
+            closeBtn.textContent = '✕';
+            closeBtn.className = 'branch-close';
+            closeBtn.addEventListener('click', () => this.close());
+            header.appendChild(closeBtn);
+            modal.appendChild(header);
+
+            const toolbar = document.createElement('div');
+            toolbar.className = 'branch-toolbar';
+            const search = document.createElement('input');
+            search.type = 'search';
+            search.placeholder = 'Search messages (regex)…';
+            search.className = 'branch-search';
+            toolbar.appendChild(search);
+            const jumpBtn = document.createElement('button');
+            jumpBtn.textContent = '⤒ Jump';
+            jumpBtn.title = 'Switch the live conversation to the selected branch tip (Claude only)';
+            jumpBtn.addEventListener('click', () => this.jumpSelected());
+            toolbar.appendChild(jumpBtn);
+            modal.appendChild(toolbar);
+
+            const panes = document.createElement('div');
+            panes.className = 'branch-panes';
+            const treePane = document.createElement('div');
+            treePane.className = 'branch-tree-pane';
+            const previewPane = document.createElement('div');
+            previewPane.className = 'branch-preview-pane';
+            panes.appendChild(treePane);
+            panes.appendChild(previewPane);
+            modal.appendChild(panes);
+
+            overlay.appendChild(modal);
+            overlay.addEventListener('mousedown', (e) => { if (e.target === overlay) this.close(); });
+            document.addEventListener('keydown', (e) => { if (e.key === 'Escape') this.close(); }, { once: true });
+            document.body.appendChild(overlay);
+            this.overlay = overlay;
+
+            search.addEventListener('input', debounce(() => {
+                this.query = search.value;
+                this.renderTree(treePane, previewPane, sub);
+            }, 200));
+
+            this.renderTree(treePane, previewPane, sub);
+        },
+
+        // ---------- tree rendering (superclaude SVG layout, simplified) ----------
+        renderTree(treePane, previewPane, sub) {
+            const data = this.convData;
+            if (!data) return;
+            treePane.textContent = '';
+            const index = BranchTrees.buildIndex(data);
+            this.tree = index;
+
+            const messages = BranchTrees.messagesOf(data);
+            const activePath = new Set(BranchTrees.activeChain(data).map(m => BranchTrees.uuidOf(m)));
+            const matches = this.query ? BranchTrees.searchMessages(messages, this.query) : null;
+
+            sub.textContent = `${messages.length} messages · ${BranchTrees.forkCount(index)} forks`;
+
+            // Simple indented list view (no SVG complexity): one row per message,
+            // indented by depth, with branch markers.
+            const list = document.createElement('div');
+            list.className = 'branch-list';
+
+            const roots = BranchTrees.rootsOf(data, index);
+            const self = this;
+            (function walk(node, depth, chainSet) {
+                for (const m of node) {
+                    const uuid = BranchTrees.uuidOf(m);
+                    const role = BranchTrees.roleOf(m);
+                    const kids = index.childrenOf.get(uuid) || [];
+                    const text = BranchTrees.textOf(m);
+                    const onPath = activePath.has(uuid);
+                    const isTip = BranchTrees.isTip(data, uuid);
+
+                    const row = document.createElement('div');
+                    row.className = `branch-row role-${role}` + (onPath ? ' on-path' : '') + (isTip ? ' tip' : '') + (self.selected === uuid ? ' selected' : '');
+                    row.style.paddingLeft = `${Math.min(depth, 12) * 14}px`;
+                    row.textContent = '';
+                    const marker = document.createElement('span');
+                    marker.className = 'branch-marker';
+                    marker.textContent = kids.length > 1 ? '⑂' : (kids.length === 1 ? '│' : '·');
+                    row.appendChild(marker);
+                    const roleBadge = document.createElement('span');
+                    roleBadge.className = `branch-role role-${role}`;
+                    roleBadge.textContent = role === 'user' ? 'USER' : 'AI';
+                    row.appendChild(roleBadge);
+                    const textEl = document.createElement('span');
+                    textEl.className = 'branch-text';
+                    textEl.textContent = BranchTrees.snippet(text, 90);
+                    row.appendChild(textEl);
+                    if (matches && !matches.has(uuid)) row.classList.add('muted');
+                    row.addEventListener('click', () => {
+                        self.selected = uuid;
+                        self.renderPreview(previewPane, m);
+                        treePane.querySelectorAll('.branch-row.selected').forEach(r => r.classList.remove('selected'));
+                        row.classList.add('selected');
+                    });
+                    list.appendChild(row);
+
+                    const kids2 = index.childrenOf.get(uuid) || [];
+                    walk(kids2, depth + 1, chainSet);
+                }
+            })(roots, 0, activePath);
+
+            treePane.appendChild(list);
+            this.renderPreview(previewPane, null);
+        },
+
+        renderPreview(previewPane, m) {
+            previewPane.textContent = '';
+            if (!m) {
+                const hint = document.createElement('div');
+                hint.className = 'branch-preview-hint';
+                hint.textContent = 'Select a node to preview its content.';
+                previewPane.appendChild(hint);
+                return;
+            }
+            const role = document.createElement('div');
+            role.className = `branch-role role-${BranchTrees.roleOf(m)}`;
+            role.textContent = BranchTrees.roleOf(m) === 'user' ? 'USER' : 'ASSISTANT';
+            previewPane.appendChild(role);
+            const text = document.createElement('pre');
+            text.textContent = BranchTrees.textOf(m) || '(empty)';
+            previewPane.appendChild(text);
+            const meta = document.createElement('div');
+            meta.className = 'branch-meta';
+            meta.textContent = BranchTrees.metaOf(m);
+            previewPane.appendChild(meta);
+        },
+
+        // ---------- jump (Claude only: PUT current_leaf_message_uuid) ----------
+        async jumpSelected() {
+            if (PLATFORM.id !== 'claude') {
+                showToast('Jump is supported on Claude (API branch switch).', 'info');
+                return;
+            }
+            if (!this.selected) { showToast('Select a branch tip node first.', 'warn'); return; }
+            try {
+                const convId = ClaudeApi.conversationId();
+                const org = await ClaudeApi.ensureOrg();
+                await apiFetch(`/api/organizations/${org}/chat_conversations/${convId}/current_leaf_message_uuid`, {
+                    method: 'PUT',
+                    body: { current_leaf_message_uuid: this.selected },
+                    headers: {}
+                });
+                showToast('Branch switched — reloading conversation…', 'success');
+                this.close();
+                setTimeout(() => { try { location.reload(); } catch (e) {} }, 600);
+            } catch (e) {
+                showToast(`Branch jump failed: ${e.message}`, 'error');
+            }
+        }
+    };
+
+    //================================================================================
+    // BRANCH TREES — platform-normalized tree accessors
+    //================================================================================
+
+    const BranchTrees = {
+        load() {
+            // returns raw platform data or null
+            try {
+                if (typeof platformBranchData !== 'undefined' && platformBranchData) return platformBranchData;
+            } catch (e) {}
+            return null;
+        },
+
+        // Shape detection (independent of PLATFORM.id so tests/cross-shapes work)
+        shapeOf(data) {
+            if (!data || typeof data !== 'object') return 'none';
+            if (Array.isArray(data.chat_messages)) return 'claude';
+            if (data.mapping && typeof data.mapping === 'object') return 'chatgpt';
+            if (Array.isArray(data.__messages)) return 'generic';
+            return 'none';
+        },
+
+        messagesOf(data) {
+            const shape = this.shapeOf(data);
+            // chatgpt: NODES (parent links live on nodes, not messages)
+            if (shape === 'chatgpt') return Object.values(data.mapping || {}).filter(n => n && n.message);
+            if (shape === 'claude') return data.chat_messages;
+            if (shape === 'generic') return data.__messages;
+            return [];
+        },
+
+        uuidOf(m) {
+            // chatgpt nodes carry their own id; messages may carry message_id/uuid
+            return m.uuid || m.message_id || m.id || m.responseId || String(m.index || '');
+        },
+
+        roleOf(m) {
+            // node form: message nested (message.author.role); bare message form:
+            // author.role directly on it
+            const r = m.sender || m.role || m.author?.role ||
+                (m.message && m.message.author && m.message.author.role) || '';
+            const s = String(r).toLowerCase();
+            return (s === 'human' || s === 'user') ? 'user' : 'model';
+        },
+
+        textOf(m) {
+            try {
+                // Claude-shaped message: content blocks array
+                if (Array.isArray(m.content)) {
+                    return m.content.map(b => (b.type === 'text' && b.text) || (b.type === 'thinking' && b.thinking) || '').filter(Boolean).join('\n');
+                }
+                // ChatGPT-shaped: node (message nested) or message (content.parts)
+                const msg = (m.message && typeof m.message === 'object') ? m.message : m;
+                const c = msg.content || {};
+                if (Array.isArray(c.parts)) return c.parts.filter(p => typeof p === 'string').join('\n');
+                return msg.text || c.text || '';
+            } catch (e) { return ''; }
+        },
+
+        metaOf(m) {
+            const ts = m.created_at || m.create_time || m.createTime || m.inserted_at || '';
+            const model = m.model || (m.message && m.message.metadata && m.message.metadata.model_slug) || '';
+            return [ts ? `⏱ ${ts}` : '', model ? `🏷 ${model}` : ''].filter(Boolean).join(' · ');
+        },
+
+        buildIndex(data) {
+            const byUuid = new Map();
+            const childrenOf = new Map();
+            const shape = this.shapeOf(data);
+            const messages = this.messagesOf(data);
+            const parentOf = (m) => {
+                if (shape === 'claude') return m.parent_message_uuid;
+                // chatgpt: parent id lives on the NODE (node.parent / node.parent_id),
+                // message.metadata.parent_id may differ; prefer node links.
+                if (shape === 'chatgpt') return m.parent_id || m.parent || (m.message && m.message.metadata && m.message.metadata.parent_id);
+                return m.parent_id || m.parentResponseId || m.parentId;
+            };
+            for (const m of messages) {
+                const u = this.uuidOf(m);
+                byUuid.set(u, m);
+                const p = parentOf(m) || ROOT_SENTINEL;
+                if (!childrenOf.has(p)) childrenOf.set(p, []);
+                childrenOf.get(p).push(m);
+            }
+            for (const list of childrenOf.values()) {
+                list.sort((a, b) => String(this.metaTimestamp(a)).localeCompare(String(this.metaTimestamp(b))));
+            }
+            return { byUuid, childrenOf };
+        },
+
+        metaTimestamp(m) {
+            return m.created_at || m.create_time || m.createTime || m.inserted_at || m.createdAt || 0;
+        },
+
+        rootsOf(data, index) {
+            return (index.childrenOf.get(ROOT_SENTINEL) || []).concat(index.childrenOf.get(null) || []);
+        },
+
+        activeChain(data) {
+            const shape = this.shapeOf(data);
+            const messages = this.messagesOf(data);
+            const index = this.buildIndex(data);
+            let tipId = null;
+            if (shape === 'claude') tipId = data.current_leaf_message_uuid;
+            else if (shape === 'chatgpt') tipId = data.current_node;
+            if (tipId && index.byUuid.has(tipId)) {
+                const chain = [];
+                const seen = new Set();
+                let cur = tipId;
+                while (cur && index.byUuid.has(cur) && !seen.has(cur)) {
+                    seen.add(cur);
+                    chain.unshift(index.byUuid.get(cur));
+                    const m = index.byUuid.get(cur);
+                    // walk up with the same parent accessor as buildIndex
+                    const p = (shape === 'claude') ? m.parent_message_uuid
+                        : (shape === 'chatgpt') ? (m.parent_id || m.parent || (m.message && m.message.metadata && m.message.metadata.parent_id))
+                        : (m.parent_id || m.parentResponseId || m.parentId);
+                    cur = p || null;
+                }
+                return chain;
+            }
+            // heuristic: newest leaf
+            let newest = null;
+            for (const m of messages) {
+                if (!newest || String(this.metaTimestamp(m)) > String(this.metaTimestamp(newest))) newest = m;
+            }
+            return newest ? [newest] : [];
+        },
+
+        forkCount(index) {
+            let n = 0;
+            for (const [p, kids] of index.childrenOf) {
+                if (kids.length > 1 && p !== ROOT_SENTINEL && p !== null) n++;
+            }
+            return n;
+        },
+
+        isTip(data, uuid) {
+            const tip = this.activeChainTipId(data);
+            return tip === uuid;
+        },
+
+        activeChainTipId(data) {
+            const shape = this.shapeOf(data);
+            if (shape === 'claude') return data.current_leaf_message_uuid;
+            if (shape === 'chatgpt') return data.current_node;
+            return null;
+        },
+
+        searchMessages(messages, query) {
+            try {
+                const re = new RegExp(query, 'i');
+                return new Set(messages.filter(m => re.test(this.textOf(m))).map(m => this.uuidOf(m)));
+            } catch (e) { return null; }
+        },
+
+        snippet(text, n = 80) {
+            const t = String(text || '').replace(/\s+/g, ' ');
+            return t.length > n ? t.slice(0, n - 1) + '…' : t;
+        }
+    };
+
+    const ROOT_SENTINEL = '00000000-0000-4000-8000-000000000000';
+
+    //================================================================================
+    // Branch data loader: fetch on demand (Claude / ChatGPT APIs already in 13)
+    //================================================================================
+
+    async function loadBranchData() {
+        try {
+            if (PLATFORM.id === 'claude') {
+                const id = ClaudeApi.conversationId();
+                if (!id) return null;
+                const data = await ClaudeApi.getTree(id);
+                return data && data.chat_messages ? data : null;
+            }
+            if (PLATFORM.id === 'chatgpt') {
+                const id = ChatGPTApi.conversationId();
+                if (!id) return null;
+                const data = await ChatGPTApi.getConversation(id);
+                return data && data.mapping ? data : null;
+            }
+        } catch (e) {
+            log(`Branch data load failed: ${e.message}`, 'warn');
+        }
+        return null;
+    }
+
+    // v2.6: streaming guard — refuse to export a half-streamed reply (inkpour).
+    // Runs before any export path; returns true if blocked.
+    async function streamingGuardBlocksExport() {
+        if (!CONFIG.STREAMING_GUARD) return false;
+        const generating = !!document.querySelector(
+            '[data-testid="stop-button"], [data-testid="stop"], [aria-label*="Stop" i], [class*="typing"], [class*="generating"]'
+        );
+        if (!generating) return false;
+        const proceed = confirm('PowerLLM: a response is still streaming.\nExport now anyway? (the reply may be truncated)');
+        return !proceed;
+    }
+
+    // Async-open the explorer: fetch branch data, stash it, then render.
+    async function openBranchExplorer() {
+        if (BranchExplorer.overlay) { BranchExplorer.close(); return; }
+        updateButtonState('WORKING');
+        const data = await loadBranchData();
+        updateButtonState('IDLE');
+        if (!data) {
+            const u = (typeof location !== 'undefined' && location.href) || '';
+            const hint = /chatgpt\.com\/c\//i.test(u) || /claude\.ai\/chat\//i.test(u)
+                ? 'conversation found but API fetch failed (logged out?)'
+                : 'no conversation URL — open a chat first (sidebar click)';
+            showToast(`Branch Explorer: ${hint}.`, 'warn');
+            return;
+        }
+        globalThis.__POWERLLM_BRANCH_DATA__ = data;
+        platformBranchData = data;
+        BranchExplorer.convData = data;
+        BranchExplorer.open();
+    }
+
+    let platformBranchData = null;
+
+    //================================================================================
+    // v2 NOTEBOOKLM ENGINE — chats + Studio artifacts (notes, slides, audio
+    // overviews, mind maps, reports, source lists) via DOM + internal endpoints.
+    //================================================================================
+
+    const NotebookLM = {
+        async build() {
+            if (PLATFORM.id !== 'notebooklm') return { error: 'Not on NotebookLM.' };
+            const conv = await this.extractChat();
+            if (conv && conv.messages.length > 0) {
+                conv.artifacts = await this.collectArtifacts();
+                return { conv };
+            }
+            return conv;
+        },
+
+        // NotebookLM chat turns live in the main scroll region.
+        async extractChat() {
+            const conv = emptyConversation();
+            conv.source = 'dom';
+            conv.title = this.notebookTitle();
+
+            // The chat messages are rendered as user query bubbles + model answers.
+            // Selectors derived from the DOM layout (`.chat-query-text`, …) with
+            // safe fallbacks for layout drift.
+            const turnSelectors = [
+                '.chat-query-text', 'user-query', 'user-query-content',
+                '.query-text', '[data-test-id="chat-query"]'
+            ];
+            let userEls = [];
+            for (const sel of turnSelectors) {
+                try { userEls = Array.from(document.querySelectorAll(sel)); if (userEls.length) break; } catch (e) {}
+            }
+            const modelSelectors = [
+                '.model-response-text', 'model-response', '.chat-response',
+                '[data-test-id="chat-response"]', '.response-text'
+            ];
+            let modelEls = [];
+            for (const sel of modelSelectors) {
+                try { modelEls = Array.from(document.querySelectorAll(sel)); } catch (e) {}
+                if (modelEls.length) break;
+            }
+
+            // DOM order interleaving: collect all turn elements in document order.
+            const all = [...userEls, ...modelEls]
+                .sort((a, b) => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) ? -1 : 1);
+
+            // If no direct markers, fall back to the generic engine for this page.
+            if (all.length === 0) {
+                const built = await buildConversationFromGenericDOM();
+                if (built && built.conv) {
+                    built.conv.title = this.notebookTitle() || built.conv.title;
+                    return built.conv;
+                }
+                return conv;
+            }
+
+            let idx = 0;
+            for (const el of all) {
+                const role = userEls.includes(el) ? 'user' : 'model';
+                const text = htmlToMarkdown(el).replace(/\n{3,}/g, '\n\n').trim() || (el.innerText || '').trim();
+                if (!text) continue;
+                conv.messages.push({
+                    index: ++idx,
+                    role,
+                    kind: role === 'user' ? 'user' : 'response',
+                    text,
+                    thinking: '', code: '', codeResult: '', images: [],
+                    timestamp: ''
+                });
+            }
+            return conv;
+        },
+
+        notebookTitle() {
+            try {
+                const el = document.querySelector('h1, [class*="notebook"] h1, [data-test-id="notebook-name"]');
+                if (el && el.textContent.trim()) return el.textContent.trim();
+            } catch (e) {}
+            return (document.title || '').replace(/\s*[-·]\s*NotebookLM.*$/i, '').trim() || 'NotebookLM export';
+        },
+
+        //-------- artifacts ---------------------------------------------------------
+        async collectArtifacts() {
+            const found = [];
+            if (!CONFIG.NBLM_ARTIFACTS) return found;
+
+            // 1) Notes (Studio-generated notes with headings)
+            for (const el of document.querySelectorAll('.note-content, [data-test-id="note-content"], .notes-panel [class*="content"]')) {
+                const md = htmlToMarkdown(el).replace(/\n{3,}/g, '\n\n').trim();
+                if (md.length > 40) {
+                    found.push({ kind: 'notes', title: 'Notebook notes', text: md });
+                }
+            }
+            // Dedupe by content prefix (keep first occurrence)
+            {
+                const seen = new Set();
+                const unique = [];
+                for (const a of found) {
+                    const key = a.text.slice(0, 80);
+                    if (seen.has(key)) continue;
+                    seen.add(key);
+                    unique.push(a);
+                }
+                found.length = 0;
+                found.push(...unique);
+            }
+
+            // 2) Audio overviews: <audio> elements + download links
+            for (const audio of document.querySelectorAll('audio')) {
+                const src = audio.currentSrc || (audio.querySelector('source') && audio.querySelector('source').src) || audio.src || '';
+                if (src && /^https?:/.test(src)) {
+                    found.push({ kind: 'audio_overview', title: 'Audio Overview', url: src, mime: 'audio/mpeg', text: '' });
+                }
+            }
+            for (const a of document.querySelectorAll('a[download], a[href*="audio"]')) {
+                const href = a.href || '';
+                if (/audio|\.mp3|\.wav|sound/i.test(href) && /^https?:/.test(href)) {
+                    if (!found.some(x => x.url === href)) {
+                        found.push({ kind: 'audio_overview', title: (a.textContent || 'Audio download').trim() || 'Audio Overview', url: href, mime: 'audio/mpeg', text: '' });
+                    }
+                }
+            }
+
+            // 3) Slides: rendered slide decks in Studio panels
+            for (const el of document.querySelectorAll('[class*="slide"], [data-test-id="slide"], .slide-content')) {
+                const md = htmlToMarkdown(el).replace(/\n{3,}/g, '\n\n').trim();
+                if (md.length > 40 && !found.some(a => a.text === md)) {
+                    found.push({ kind: 'slides', title: 'Generated slides', text: md });
+                }
+            }
+
+            // 4) Sources list (uploaded references with titles/links)
+            if (CONFIG.NBLM_SOURCE_LIST) {
+                const sources = [];
+                for (const el of document.querySelectorAll('[class*="source"], [data-test-id*="source"]')) {
+                    const titleEl = el.querySelector('h3, h4, .title, [class*="title"]');
+                    const title = titleEl ? titleEl.textContent : '';
+                    const linkEl = el.querySelector('a');
+                    const link = linkEl ? linkEl.href : '';
+                    if (title && title.trim()) {
+                        sources.push(`- ${title.trim()}${link ? ` — ${link}` : ''}`);
+                    }
+                }
+                if (sources.length > 0) {
+                    found.push({ kind: 'source_list', title: 'Sources', text: sources.slice(0, 100).join('\n') });
+                }
+            }
+            return found;
+        }
+    };
+
+    //================================================================================
+    // v2 VENICE ENGINE — native extraction from the local encrypted IndexedDB.
+    //
+    // Structure (verified by live inspection of venice.ai):
+    //   DB "venice-db-encrypted", stores: conversations, messages (also
+    //   messageImages, studioImageTurns, studioAudioTurns, studioVideoSessions…).
+    //   Rows are ENCRYPTED: row.__encryptedData = [24-byte nacl secretbox nonce]
+    //   + [XSalsa20-Poly1305 ciphertext of a TSON-serialized JSON object].
+    //   Key = localStorage "encryptionKey" (comma-separated 32 bytes).
+    //   Decrypted message shape: { id, content, role: 'user'|'assistant',
+    //   conversationId, modelId, modelType, attachments, createdAtUnixTimestamp,
+    //   updatedAtUnixTimestamp, streamingStatus, textSettings, … }.
+    //   The site itself decrypts in a Web Worker (venice.ai/workers/db-worker.js,
+    //   functions encryptWithNacl/decryptWithNacl — Dexie-encrypted with
+    //   tweetnacl secretbox + tson serialization).
+    //
+    // Our approach: load tweetnacl from a CDN ONCE (page context), then read +
+    // decrypt rows for the current conversation (URL /chat/{classic|agent}/{id}).
+    //================================================================================
+
+    const VeniceApi = {
+        nacl: null,
+        DB_NAME: 'venice-db-encrypted',
+
+        // Load tweetnacl into page context (small, cached by the browser).
+        async ensureNacl() {
+            if (this.nacl) return this.nacl;
+            if (window.nacl && window.nacl.secretbox) {
+                this.nacl = window.nacl;
+                return this.nacl;
+            }
+            await new Promise((resolve, reject) => {
+                const s = document.createElement('script');
+                s.src = 'https://cdn.jsdelivr.net/npm/tweetnacl@1.0.3/nacl-fast.min.js';
+                s.onload = () => resolve();
+                s.onerror = () => reject(new Error('tweetnacl CDN load failed'));
+                (document.head || document.documentElement).appendChild(s);
+            });
+            if (!window.nacl || !window.nacl.secretbox) throw new Error('tweetnacl unavailable after load');
+            this.nacl = window.nacl;
+            return this.nacl;
+        },
+
+        // localStorage "encryptionKey" -> Uint8Array(32)
+        encryptionKey() {
+            try {
+                const raw = localStorage.getItem('encryptionKey');
+                if (!raw) return null;
+                const bytes = new Uint8Array(raw.split(',').map(Number));
+                return bytes.length === 32 ? bytes : null;
+            } catch (e) { return null; }
+        },
+
+        // __encryptedData may be a plain object {0: n, 1: n, ...} or an array/typed array
+        encryptedBytes(enc) {
+            if (!enc) return null;
+            if (enc instanceof Uint8Array) return enc;
+            if (Array.isArray(enc)) return new Uint8Array(enc);
+            const keys = Object.keys(enc).filter(k => /^\d+$/.test(k)).sort((a, b) => Number(a) - Number(b));
+            if (keys.length === 0) return null;
+            return new Uint8Array(keys.map(k => enc[k]));
+        },
+
+        // Dexie-encrypted layout: nonce(24) || secretbox(tson(obj))
+        decryptRow(row, key, nacl) {
+            if (!row || !row.__encryptedData) return row; // unencrypted row
+            const bytes = this.encryptedBytes(row.__encryptedData);
+            if (!bytes || bytes.length <= 24) return null;
+            const nonce = bytes.slice(0, 24);
+            const message = bytes.slice(24);
+            const opened = nacl.secretbox.open(message, nonce, key);
+            if (!opened) return null;
+            let txt = new TextDecoder('utf-8').decode(opened);
+            // TSON may append trailing commas / stray chars; be lenient
+            try {
+                return JSON.parse(txt);
+            } catch (e) {
+                try { return JSON.parse(txt.replace(/,\s*([}\]])/g, '$1')); }
+                catch (e2) { return null; }
+            }
+        },
+
+        // Generic IDB helpers
+        openDB() {
+            return new Promise((resolve, reject) => {
+                const req = indexedDB.open(this.DB_NAME);
+                req.onsuccess = () => resolve(req.result);
+                req.onerror = () => reject(new Error('Cannot open ' + this.DB_NAME));
+                req.onupgradeneeded = (e) => { e.target.transaction.abort(); };
+            });
+        },
+
+        readAll(storeName, db) {
+            return new Promise((resolve) => {
+                const out = [];
+                try {
+                    const tx = db.transaction([storeName], 'readonly');
+                    const req = tx.objectStore(storeName).openCursor();
+                    req.onsuccess = (e) => {
+                        const cur = e.target.result;
+                        if (cur) {
+                            if (cur.key !== '__metadata__') out.push(cur.value);
+                            cur.continue();
+                        } else resolve(out);
+                    };
+                    req.onerror = () => resolve(out);
+                } catch (e) { resolve(out); }
+            });
+        },
+
+        conversationId() {
+            const m = PAGE_URL.match(/venice\.ai\/chat\/(?:classic|agent|v2)\/([A-Za-z0-9_-]+)/i)
+                   || PAGE_URL.match(/\/chat\/(?:classic|agent|v2)\/([A-Za-z0-9_-]+)/i);
+            return m ? m[1] : null;
+        },
+
+        // Full extraction: current conversation (or most recent by updatedAt).
+        async build() {
+            const key = this.encryptionKey();
+            if (!key) return { error: 'No Venice encryptionKey in localStorage (chats stored server-side only?). DOM fallback will be used.' };
+            let nacl;
+            try { nacl = await this.ensureNacl(); }
+            catch (e) { return { error: e.message + ' — DOM fallback will be used.' }; }
+
+            const db = await this.openDB();
+            const [conversations, messages] = await Promise.all([
+                this.readAll('conversations', db),
+                this.readAll('messages', db)
+            ]);
+
+            // Decrypt conversations, keep id + timestamps
+            const convs = [];
+            for (const c of conversations) {
+                const dec = this.decryptRow(c, key, nacl);
+                if (!dec) continue;
+                convs.push({
+                    id: dec.id || c.id || c._id,
+                    title: dec.title || null,
+                    createdAt: dec.createdAtUnixTimestamp || 0,
+                    updatedAt: dec.updatedAtUnixTimestamp || 0
+                });
+            }
+            if (convs.length === 0) return { error: 'No decryptable conversations found in venice-db-encrypted.' };
+
+            // Pick target: URL id, else newest by updatedAt
+            const wanted = this.conversationId();
+            const target = (wanted && convs.find(c => c.id === wanted)) || convs.sort((a, b) => b.updatedAt - a.updatedAt)[0];
+
+            // Decrypt messages of the target conversation
+            const rows = [];
+            for (const m of messages) {
+                if (m.conversationId && m.conversationId !== target.id) continue;
+                const dec = this.decryptRow(m, key, nacl);
+                if (!dec) continue;
+                rows.push(dec);
+            }
+            if (rows.length === 0) return { error: 'No decryptable messages for conversation ' + target.id + '.' };
+            rows.sort((a, b) => (a.createdAtUnixTimestamp || 0) - (b.CreatedAtUnixTimestamp || 0));
+
+            const conv = emptyConversation();
+            conv.source = 'idb';
+            conv.title = target.title || this.titleFromRows(rows) || `Venice chat ${target.id}`;
+            conv.date = new Date(target.updatedAt || Date.now()).toISOString();
+            let idx = 0;
+            for (const r of rows) {
+                const role = String(r.role || '').toLowerCase() === 'user' ? 'user' : 'model';
+                const content = typeof r.content === 'string' ? r.content : '';
+                const images = [];
+                // modelType 'image' rows: generated images come via messageImages store
+                if (!content && !images.length) continue;
+                conv.messages.push({
+                    index: ++idx,
+                    role,
+                    kind: role === 'user' ? 'user' : 'response',
+                    text: content,
+                    thinking: '',
+                    code: '', codeResult: '',
+                    images,
+                    timestamp: r.createdAtUnixTimestamp ? new Date(r.createdAtUnixTimestamp).toISOString() : '',
+                    model: r.modelId || ''
+                });
+            }
+
+            // Attach image generations from messageImages (kind: images for image rows)
+            if (CONFIG.INCLUDE_IMAGES) {
+                const imageRows = await this.readAll('messageImages', db);
+                for (const im of imageRows) {
+                    const dec = this.decryptRow(im, key, nacl);
+                    if (!dec) continue;
+                    // messageImages rows carry the image bytes/data for a messageId
+                    const msgId = dec.messageId || im.messageId;
+                    const target2 = conv.messages.find(x => x.images && x.images.length === 0 && (x.veniceId ? x.veniceId === msgId : false));
+                    if (target2 && dec.data) {
+                        const b64 = typeof dec.data === 'string' ? dec.data : null;
+                        if (b64) target2.images.push({ kind: 'data', src: /^data:/.test(b64) ? b64 : 'data:image/' + (dec.ext || 'png') + ';base64,' + b64 });
+                    }
+                }
+                // simpler: image-type rows reference their own generated image via attachments
+                for (const r of rows) {
+                    if (r.modelType === 'image' && Array.isArray(r.attachments)) {
+                        const msg = conv.messages.find(x => x.model === r.modelId && x.text === '');
+                        for (const at of r.attachments) {
+                            const src = at.url || at.data || at.base64 || null;
+                            if (src) (msg || conv.messages[conv.messages.length - 1]).images.push(
+                                { kind: /^data:/.test(src) ? 'data' : 'url', src });
+                        }
+                    }
+                }
+            }
+            return { conv };
+        },
+
+        titleFromRows(rows) {
+            const first = rows.find(r => r.role === 'user' && r.content);
+            return first ? first.content.slice(0, 60) : null;
+        }
+    };
+
+    //================================================================================
+    // v2 ARTIFACTS ENGINE — provider output artifacts that are hard to export:
+    //   - Claude Artifacts (tool_use name='artifacts' content blocks, live API)
+    //   - Claude Project knowledge files (/projects/{id}/docs — {file_name, content}[])
+    //   - ChatGPT Canvas (multimodal/canvas messages + /backend-api/canvas ops)
+    //   - Gamma decks (published/view page DOM: cards, headings, layout text)
+    //   - Generic rich-output providers (Notion AI, Tome, SlidesGPT-like pages)
+    // Artifacts attach to the normalized conversation model (conv.artifacts[]),
+    // which every format builder renders (03_builders renderArtifactsMarkdown).
+    //================================================================================
+
+    const MIME_TO_FENCE = {
+        'text/markdown': 'markdown',
+        'text/html': 'html',
+        'image/svg+xml': 'svg',
+        'application/vnd.ant.mermaid': 'mermaid',
+        'application/vnd.ant.react': 'jsx',
+        'text/javascript': 'javascript',
+        'application/json': 'json'
+    };
+
+    //================================================================================
+    // CLAUDE ARTIFACTS — scan chat_messages content blocks of the CURRENT tree
+    // (tool_use blocks named 'artifacts' with input {title, content, command,
+    // language, type}). Verified against the conversations.json exporter research.
+    //================================================================================
+
+    const ClaudeArtifacts = {
+        // data: raw tree response from /api/organizations/{org}/chat_conversations/{id}?tree=true
+        extract(data) {
+            const artifacts = [];
+            if (!data || !Array.isArray(data.chat_messages)) return artifacts;
+            const seenIds = new Set();
+            for (const m of data.chat_messages) {
+                if (!Array.isArray(m.content)) continue;
+                for (const block of m.content) {
+                    if (!block || block.type !== 'tool_use' || block.name !== 'artifacts') continue;
+                    const input = block.input || {};
+                    const { title = 'artifact', content, command, language, type } = input;
+                    // create blocks carry full content; update blocks only old_str/new_str
+                    if (!content && command !== 'update') continue;
+                    const id = block.id || (title + ':' + (content ? content.length : command));
+                    if (seenIds.has(id)) continue;
+                    seenIds.add(id);
+                    if (command === 'update') {
+                        // partial edit artifact — keep as a note (full replay needed)
+                        artifacts.push({
+                            kind: 'artifact_edit',
+                            title: `Edit: ${title}`,
+                            text: `*(artifact "${title}" was edited; final version is in the latest create block)*`,
+                            language: null
+                        });
+                        continue;
+                    }
+                    artifacts.push({
+                        kind: 'artifact',
+                        title,
+                        text: '```' + this.fenceFor(language, type) + '\n' + content + '\n```',
+                        language: this.fenceFor(language, type),
+                        raw: content
+                    });
+                }
+            }
+            return artifacts;
+        },
+
+        fenceFor(language, type) {
+            if (language && MIME_TO_FENCE[language]) return MIME_TO_FENCE[language];
+            if (language && MIME_TO_FENCE['text/' + String(language).toLowerCase()]) return MIME_TO_FENCE['text/' + String(language).toLowerCase()];
+            if (typeof language === 'string' && /^[a-z0-9]+$/i.test(language) && language.length < 15) return language; // already a fence lang
+            if (type && MIME_TO_FENCE[type]) return MIME_TO_FENCE[type];
+            return '';
+        },
+
+        // Project knowledge files (Claude Project Documents Exporter endpoints)
+        async projectDocs() {
+            const m = PAGE_URL.match(/claude\.ai\/project\/([0-9a-f-]{36})/i);
+            if (!m) return null;
+            try {
+                const org = await ClaudeApi.ensureOrg();
+                const projectId = m[1];
+                const [info, docs] = await Promise.all([
+                    apiFetch(`/api/organizations/${org}/projects/${projectId}`),
+                    apiFetch(`/api/organizations/${org}/projects/${projectId}/docs`)
+                ]);
+                const artifacts = [];
+                if (info && info.prompt_template && String(info.prompt_template).trim()) {
+                    artifacts.push({
+                        kind: 'system_prompt',
+                        title: 'Project instructions',
+                        text: String(info.prompt_template)
+                    });
+                }
+                if (Array.isArray(docs)) {
+                    for (const doc of docs) {
+                        if (doc && doc.file_name && doc.content) {
+                            artifacts.push({
+                                kind: 'notes',
+                                title: doc.file_name,
+                                text: doc.content
+                            });
+                        }
+                    }
+                }
+                return artifacts;
+            } catch (e) {
+                log(`Claude project docs fetch failed: ${e.message}`, 'warn');
+                return null;
+            }
+        }
+    };
+
+    //================================================================================
+    // CHATGPT CANVAS — from the conversation mapping: canvas messages carry
+    // content_type 'code'/.canvas + canvas_id metadata; the live doc text comes
+    // from the /backend-api/canvas/{id} endpoint or the DOM canvas editor.
+    //================================================================================
+
+    const ChatGPTCanvas = {
+        extract(data) {
+            // data: raw /backend-api/conversation/{id} response
+            const artifacts = [];
+            if (!data || !data.mapping) return artifacts;
+            const seenCanvasIds = new Set();
+            for (const node of Object.values(data.mapping)) {
+                const msg = node && node.message;
+                if (!msg || !msg.metadata) continue;
+                const canvasId = msg.metadata.canvas_id
+                    || (msg.content && msg.content.content_type === 'canvas' && msg.content.canvas_id);
+                if (!canvasId || seenCanvasIds.has(canvasId)) continue;
+                seenCanvasIds.add(canvasId);
+                // The canvas TEXT may be embedded in the content when present
+                let text = '';
+                if (msg.content) {
+                    if (typeof msg.content.text === 'string') text = msg.content.text;
+                    else if (Array.isArray(msg.content.parts)) text = msg.content.parts.filter(p => typeof p === 'string').join('\n');
+                }
+                artifacts.push({
+                    kind: 'canvas',
+                    title: 'Canvas ' + canvasId.slice(0, 8),
+                    text: text || '*(canvas document ' + canvasId + ' — open in ChatGPT to view; full text requires the canvas endpoint)*',
+                    canvasId
+                });
+            }
+            return artifacts;
+        },
+
+        // Live fetch attempt of the canvas doc content
+        async fetchCanvas(canvasId) {
+            try {
+                await ChatGPTApi.ensureAuth();
+                const data = await apiFetch(`/backend-api/canvas/${canvasId}`, { headers: ChatGPTApi.headers() });
+                return data;
+            } catch (e) { return null; }
+        }
+    };
+
+    //================================================================================
+    // GAMMA DECK ENGINE — published/view pages (gamma.app/view/..., gamma.site
+    // custom domains). DOM-based: Gamma renders cards in a scroll container;
+    // layout text is server-rendered. Selector chain + full-scroll capture.
+    //================================================================================
+
+    const GammaDeck = {
+        isGammaPage() {
+            return /(^|\.)gamma\.app$|\.gamma\.site$/i.test(location.hostname) && !/\/(edit|create|dashboard|account)/i.test(location.pathname);
+        },
+
+        // Robust selector chains (Gamma Chakra UI DOM, verified from published-page HTML)
+        containerSelectors() {
+            return [
+                '[data-testid*="card"]',
+                '[class*="card-wrapper"]',
+                '[class*="CardContainer"]',
+                '[class*="slide"]',
+                'main [class*="page"]',
+                '.main-content',
+                'main'
+            ];
+        },
+
+        async extractDeck() {
+            const conv = emptyConversation();
+            conv.source = 'dom';
+            conv.platform = 'Gamma';
+            conv.title = this.deckTitle();
+
+            // Scroll through the deck so lazy sections mount
+            await this.scrollToLoad();
+
+            // Find card containers (each is one slide/page)
+            let cards = [];
+            for (const sel of this.containerSelectors()) {
+                try { cards = Array.from(document.querySelectorAll(sel)); } catch (e) { cards = []; }
+                if (cards.length >= 2) break;
+            }
+            if (cards.length === 0) {
+                // fallback: whole main content as one artifact
+                const main = document.querySelector('.main-content, main');
+                if (!main) return { error: 'No Gamma deck content found on this page.' };
+                const md = htmlToMarkdown(main).replace(/\n{3,}/g, '\n\n').trim();
+                if (!md) return { error: 'Gamma page contained no extractable text.' };
+                conv.artifacts.push({ kind: 'slides', title: conv.title, text: md });
+                conv.messages.push({
+                    index: 1, role: 'model', kind: 'response',
+                    text: `Extracted Gamma deck "${conv.title}" (${md.length} chars). See Artifacts section for the full content.`,
+                    thinking: '', code: '', codeResult: '', images: []
+                });
+                return { conv };
+            }
+
+            // Deduplicate nested cards: keep outermost
+            const outermost = cards.filter(c => !cards.some(o => o !== c && o.contains(c)));
+
+            // Build one artifact per card (slide)
+            const slides = [];
+            let n = 0;
+            for (const card of outermost) {
+                const md = htmlToMarkdown(card).replace(/\n{3,}/g, '\n\n').trim();
+                if (md.length < 3) continue;
+                const imgs = [];
+                if (CONFIG.INCLUDE_IMAGES) {
+                    card.querySelectorAll('img').forEach(img => {
+                        const src = img.src || img.getAttribute('src') || '';
+                        if (/favicon|logo|icon/i.test(src)) return;
+                        if (src && /^(https?:|data:image)/.test(src)) imgs.push(src);
+                    });
+                }
+                n++;
+                slides.push({ n, md, imgs });
+            }
+
+            const deckText = slides.map(s =>
+                `## Slide ${s.n}\n\n${s.md}` +
+                (s.imgs.length ? '\n\n' + s.imgs.map(u => `![slide image](${u})`).join('\n') : '')
+            ).join('\n\n---\n\n');
+
+            conv.artifacts.push({
+                kind: 'slides',
+                title: conv.title,
+                text: deckText
+            });
+            conv.messages.push({
+                index: 1, role: 'model', kind: 'response',
+                text: `Extracted Gamma deck "${conv.title}" — ${slides.length} slides. See Artifacts section.`,
+                thinking: '', code: '', codeResult: '', images: []
+            });
+            return { conv };
+        },
+
+        async scrollToLoad() {
+            // Gamma publishes lazy sections; scroll to bottom and back
+            try {
+                await new Promise(async (resolve) => {
+                    const step = Math.max(600, Math.floor(window.innerHeight * 0.9));
+                    let y = 0;
+                    const total = document.documentElement.scrollHeight;
+                    while (y < total) {
+                        y += step;
+                        window.scrollTo({ top: y, behavior: 'instant' });
+                        await delay(120);
+                    }
+                    window.scrollTo({ top: 0, behavior: 'instant' });
+                    resolve();
+                });
+            } catch (e) { /* non-fatal */ }
+        },
+
+        deckTitle() {
+            try {
+                const h = document.querySelector('h1');
+                if (h && h.textContent.trim()) return h.textContent.trim();
+            } catch (e) {}
+            return (document.title || 'Gamma deck').replace(/\s*[|·—-]\s*Gamma.*$/i, '').trim() || 'Gamma deck';
+        }
+    };
+
+    //================================================================================
+    // GENERIC RICH-OUTPUT PROVIDERS — catchers for output-style pages where the
+    // deliverable IS the page (MindMeister AI, Tome-like, Notion AI docs…).
+    // Uses the site adapter's DOM engine, then re-labels output as an artifact.
+    //================================================================================
+
+    function extractGenericPageArtifact() {
+        // For platforms whose whole page is a document (NotebookLM Studio views,
+        // notrack one-shot answers, orbio/manus run outputs…): capture the main
+        // content region as one artifact when no chat structure is detected.
+        const conv = emptyConversation();
+        conv.source = 'dom';
+        const main = document.querySelector('main, [role="main"], .main-content, #content') || document.body;
+        const md = htmlToMarkdown(main).replace(/\n{3,}/g, '\n\n').trim();
+        if (md.length < 40) return null;
+        const urlQ = (location.search.match(/[?&](?:q|prompt|text)=([^&]+)/) || [])[1];
+        const prompt = urlQ ? decodeURIComponent(urlQ).replace(/\+/g, ' ') : '';
+        if (prompt) {
+            conv.messages.push({
+                index: 1, role: 'user', kind: 'user',
+                text: prompt, thinking: '', code: '', codeResult: '', images: []
+            });
+        }
+        conv.messages.push({
+            index: conv.messages.length + 1, role: 'model', kind: 'response',
+            text: 'Full output captured as an artifact (see Artifacts section).',
+            thinking: '', code: '', codeResult: '', images: []
+        });
+        conv.artifacts.push({
+            kind: 'report',
+            title: conv.title || 'Page output',
+            text: md
+        });
+        return conv;
+    }
+
+    //================================================================================
+    // ARTIFACT ORCHESTRATION — attach provider artifacts to a conversation
+    //================================================================================
+
+    async function enrichWithArtifacts(built) {
+        if (!built || !built.conv) return built;
+        const conv = built.conv;
+        try {
+            // Claude: artifacts from the current tree + project docs on project pages
+            if (PLATFORM.id === 'claude') {
+                const id = ClaudeApi.conversationId();
+                if (id) {
+                    const tree = await ClaudeApi.getTree(id);
+                    const arts = ClaudeArtifacts.extract(tree);
+                    if (arts.length) {
+                        conv.artifacts.push(...arts);
+                        log(`Attached ${arts.length} Claude artifact(s).`, 'success');
+                    }
+                }
+                const projectArts = await ClaudeArtifacts.projectDocs();
+                if (projectArts && projectArts.length) {
+                    conv.artifacts.push(...projectArts);
+                    log(`Attached ${projectArts.length} Claude project document(s).`, 'success');
+                }
+            }
+            // ChatGPT: canvases from the mapping we already fetched
+            if (PLATFORM.id === 'chatgpt') {
+                const id = ChatGPTApi.conversationId();
+                if (id) {
+                    try {
+                        const data = await ChatGPTApi.getConversation(id);
+                        const arts = ChatGPTCanvas.extract(data);
+                        if (arts.length) {
+                            conv.artifacts.push(...arts);
+                            log(`Attached ${arts.length} ChatGPT Canvas artifact(s).`, 'success');
+                        }
+                    } catch (e) { /* non-fatal */ }
+                }
+            }
+        } catch (e) {
+            log(`Artifact enrichment failed: ${e.message}`, 'warn');
+        }
+        return built;
+    }
+
+
+    // v2.4 QOL: Alt+P = export current chat (typing guard), Alt+C = copy last
+    // assistant message as clean markdown. (RevivalStack 541051 shortcut pattern.)
+    let __plTyping = false;
+    document.addEventListener('keydown', (e) => {
+        const t = e.target;
+        __plTyping = t && (t.tagName === 'TEXTAREA' || t.tagName === 'INPUT' || t.isContentEditable);
+        if (__plTyping) return;
+        if (e.altKey && (e.key === 'p' || e.key === 'P')) { e.preventDefault(); const f = document.getElementById('powerllm-fab'); if (f) f.click(); }
+        if (e.altKey && (e.key === 'c' || e.key === 'C')) { e.preventDefault(); copyLastAssistantMessage(); }
+    }, true);
+    async function copyLastAssistantMessage() {
+        try {
+            const turns = document.querySelectorAll('[id^="message-"]:not([id$="-start"]), [data-message-author-role], .message-bubble, ms-chat-turn, [data-testid^="conversation-turn-"]');
+            let last = null;
+            for (const t of turns) { const r = t.getAttribute('data-message-author-role') || t.className || ''; if (/assistant|model|bot|response/i.test(String(r))) last = t; }
+            if (last) {
+                const md = (last.innerText || '').trim();
+                await navigator.clipboard.writeText(md);
+                toast('Copied last assistant message (' + md.length + ' chars)');
+                return;
+            }
+            toast('No assistant message found to copy');
+        } catch (e) { toast('Copy failed: ' + e.message); }
+    }
+    function toast(msg) {
+        try {
+            const d = document.createElement('div');
+            d.textContent = msg;
+            d.style.cssText = 'position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#1a1a2e;color:#fff;padding:8px 14px;border-radius:8px;font:13px/1.4 sans-serif;z-index:2147483647;transition:opacity .3s';
+            document.body.appendChild(d);
+            setTimeout(() => { d.style.opacity = '0'; setTimeout(() => d.remove(), 400); }, 2200);
+        } catch (e) {}
+    }
+
+
+    //================================================================================
+    // v2.5 QOL MODULE — from the gripes catalog (36 items) + 51 userscript review.
+    // Every feature is toggleable via CONFIG and the settings panel.
+    //================================================================================
+    const QOL = {
+        lastScrollTop: -1,
+        pillEl: null,
+        drafts: new Map(),
+
+        init() {
+            if (CONFIG.INPUT_AUTOGROW) this.inputAutoGrow();
+            if (CONFIG.DRAFT_GUARD) this.draftGuard();
+            if (CONFIG.SCROLL_GUARD || CONFIG.JUMP_BOTTOM) this.scrollGuard();
+            if (CONFIG.NICE_SCROLL) this.niceScroll();
+            if (CONFIG.INPUT_FOCUS) this.inputFocus();
+            if (CONFIG.PROMPT_HISTORY) this.promptHistory();
+            if (!CONFIG.ENTER_SEND) this.enterMode();
+            if (CONFIG.SOUND_ON_COMPLETE) this.soundOnComplete();
+            this.hideMobileBanners();
+            if (CONFIG.CLAUDE_QUOTA_BAR) ClaudeQuotaBar.start();
+            if (CONFIG.DEEPSEEK_TOKEN_USAGE) DeepSeekUsage.start();
+            log('v2.6 QOL initialized (sound, streaming guard, quota bar, token usage).', 'info');
+            log('v2.5 QOL initialized (autogrow, drafts, scroll guard, jump pill, prompt history, plain copy).', 'info');
+        },
+
+        // -- 1. Composer auto-grow (gripe #7) --
+        inputAutoGrow() {
+            const style = document.createElement('style');
+            style.textContent = `textarea { height: auto !important; min-height: 52px !important; max-height: 45vh !important; overflow-y: auto !important; }`;
+            style.id = 'powerllm-autogrow';
+            document.head.appendChild(style);
+            const grow = () => {
+                const tas = document.querySelectorAll('textarea');
+                for (const ta of tas) {
+                    ta.style.height = 'auto';
+                    ta.style.height = Math.min(ta.scrollHeight, Math.round(window.innerHeight * 0.45)) + 'px';
+                }
+            };
+            document.addEventListener('input', (e) => { if (e.target && e.target.tagName === 'TEXTAREA') grow(); }, true);
+            setInterval(grow, 1500); // catch programmatic value changes
+        },
+
+        // -- 2. Draft guard (gripe #9: draft loss on chat switch/crash) --
+        draftGuard() {
+            // v2.6.2 rewrite. History of the leak:
+            //  v2.5.2 — listened for `input`-empty + Enter; sites clear the
+            //           composer programmatically (no input event) → never cleared.
+            //  v2.6.1 — turn-watcher cleared the draft only when it CAUGHT the
+            //           send live; missed selector drift, hydration races, and
+            //           sends predating the watcher → stale draft resurrected
+            //           on every reload ("sent it ancient turns ago").
+            //  v2.6.2 — defense in depth, four independent layers:
+            //   L1 turn-watcher (primary; hydration-window guarded)
+            //   L2 restore-time transcript check — if the draft text is ALREADY
+            //      in the conversation, it was sent: clear + never restore.
+            //      This catches every send the watcher missed, no selectors needed.
+            //   L3 age cap — drafts older than 14 days expire unconditionally.
+            //   L4 persistent one-shot marker — restore at most once per draft.
+            const DRAFT_MAX_AGE_MS = 14 * 24 * 60 * 60 * 1000; // 14 days
+            const key = () => 'powerllm_draft::' + location.pathname;
+            const seenKey = () => 'powerllm_draft_seen::' + location.pathname;
+            const restoredDrafts = new Set(); // in-memory double guard
+
+            // -- storage format: JSON {v, t} (v2.6.2) with legacy-migration --
+            const loadDraft = () => {
+                let raw = null;
+                try { raw = localStorage.getItem(key()); } catch (err) {}
+                if (!raw) return null;
+                try {
+                    const j = JSON.parse(raw);
+                    if (j && typeof j.v === 'string') {
+                        // L3: ancient drafts expire — never resurrect something
+                        // typed weeks ago
+                        if (!j.t || Date.now() - j.t > DRAFT_MAX_AGE_MS) {
+                            clearDraft(); return null;
+                        }
+                        return { v: j.v, t: j.t };
+                    }
+                } catch (e) {}
+                // legacy plain-text draft (v2.6.1 and earlier): keep, but re-store
+                // with a timestamp so the age cap applies from now on
+                saveDraft(raw);
+                return { v: raw, t: Date.now() };
+            };
+            const saveDraft = (text) => {
+                try { localStorage.setItem(key(), JSON.stringify({ v: text, t: Date.now() })); } catch (err) {}
+            };
+            const clearDraft = () => {
+                try { localStorage.removeItem(key()); } catch (err) {}
+            };
+            const clearSeen = () => {
+                try { localStorage.removeItem(seenKey()); } catch (err) {}
+            };
+
+            // L2: has this text already been sent? (it is in the transcript)
+            const transcriptHas = (text) => {
+                const t = (text || '').trim();
+                if (t.length < 40) return false; // too short to match safely
+                const probe = t.slice(0, 80);
+                try { return (document.body && document.body.innerText || '').includes(probe); }
+                catch (e) { return false; }
+            };
+
+            // L1: turn-watcher — a new user turn in the transcript = something
+            // was sent. A stored draft is then either that turn or obsolete.
+            const userTurns = () => {
+                try { return document.querySelectorAll(getAdapter().userTurn).length; }
+                catch (e) { return -1; }
+            };
+            const onUserTurnAppeared = () => {
+                const d = loadDraft();
+                if (!d) return;
+                clearDraft();
+                clearSeen();
+                restoredDrafts.clear();
+            };
+            try {
+                let last = userTurns();
+                const bornAt = Date.now();
+                const HYDRATION_MS = 5000; // early increases = page load, not sends
+                setInterval(() => {
+                    const now = userTurns();
+                    if (last >= 0 && now > last) {
+                        if (Date.now() - bornAt > HYDRATION_MS) onUserTurnAppeared();
+                        // during hydration: just re-baseline
+                    }
+                    last = now;
+                }, 800);
+                const mo = new MutationObserver(() => {
+                    const now = userTurns();
+                    if (last >= 0 && now > last) {
+                        if (Date.now() - bornAt > HYDRATION_MS) onUserTurnAppeared();
+                    }
+                    last = now;
+                });
+                mo.observe(document.body, { childList: true, subtree: true });
+            } catch (e) {}
+
+            // typing = save (throttled 600ms), with fresh timestamp each save
+            let saveTimer = null;
+            document.addEventListener('input', (e) => {
+                const ta = e.target;
+                if (ta && ta.tagName === 'TEXTAREA' && ta.value.trim()) {
+                    clearTimeout(saveTimer);
+                    saveTimer = setTimeout(() => saveDraft(ta.value), 600);
+                }
+            }, true);
+
+            // restore — gated by L4 (once per draft), L2 (already sent), L3 (age)
+            document.addEventListener('focusin', (e) => {
+                const ta = e.target;
+                if (!(ta && ta.tagName === 'TEXTAREA' && !ta.value)) return;
+                try {
+                    if (localStorage.getItem(seenKey()) === '1') return;
+                    const d = loadDraft(); // null if expired (L3) or absent
+                    if (!d || !d.v.trim()) return;
+                    if (restoredDrafts.has(d.v)) return; // in-memory double guard
+                    if (transcriptHas(d.v)) { // L2: already in the conversation = SENT
+                        clearDraft();
+                        clearSeen();
+                        toast('Draft discarded — it was already sent.');
+                        return;
+                    }
+                    localStorage.setItem(seenKey(), '1');
+                    restoredDrafts.add(d.v);
+                    ta.value = d.v;
+                    ta.dispatchEvent(new Event('input', { bubbles: true }));
+                    toast('Draft restored (' + d.v.length + ' chars)');
+                } catch (err) {}
+            });
+
+            // unload: persist genuinely unsent text with a fresh timestamp
+            const onLeave = () => {
+                const ta = document.querySelector('textarea:focus, textarea');
+                if (ta && ta.value.trim()) saveDraft(ta.value);
+            };
+            window.addEventListener('beforeunload', onLeave);
+            window.addEventListener('pagehide', onLeave);
+        },
+
+        // -- 3. Scroll guard + jump pill (gripes #11/#14: auto-scroll hijack, no jump button) --
+        scrollGuard() {
+            const scroller = () => {
+                // find the dominant scrollable transcript container
+                let best = document.scrollingElement, bestH = (best && best.scrollHeight) || 0;
+                for (const el of document.querySelectorAll('[class*="scroll"], [class*="conversation"], main, [role="presentation"]')) {
+                    if (el.scrollHeight > bestH && el.scrollHeight > window.innerHeight * 1.5) { best = el; bestH = el.scrollHeight; }
+                }
+                return best || document.documentElement;
+            };
+            let target = null;
+            const isUp = () => {
+                const el = target || scroller();
+                const atBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 120;
+                return !atBottom;
+            };
+            const suppress = (e) => {
+                // suppress programmatic scroll-to-bottom while the user is reading above
+                if (CONFIG.SCROLL_GUARD && isUp() && !this.userScrolled) {
+                    e.stopImmediatePropagation();
+                }
+            };
+            window.addEventListener('scroll', (e) => { this.userScrolled = true; clearTimeout(this._uT); this._uT = setTimeout(() => { this.userScrolled = false; }, 800); }, true);
+            // "stop generating" testid is the universal is-streaming signal (3 scripts use it)
+            const generating = () => !!document.querySelector('[data-testid="stop-button"], [data-testid="stop"], [aria-label*="Stop" i]');
+            // counter-hijack: most sites scroll via scrollTo on the container
+            const patch = (obj) => {
+                if (obj.__plPatched) return;
+                obj.__plPatched = true;
+                const orig = obj.scrollTo ? obj.scrollTo.bind(obj) : null;
+                if (orig) obj.scrollTo = (...a) => { if (CONFIG.SCROLL_GUARD && generating() && isUp()) return; return orig(...a); };
+            };
+            setInterval(() => { target = target || scroller(); patch(target); this.updatePill(target); }, 1000);
+            this.updatePill = (el) => {
+                if (!CONFIG.JUMP_BOTTOM) return;
+                const up = el && (el.scrollHeight - el.scrollTop - el.clientHeight > 400);
+                if (up && !this.pillEl) {
+                    const b = document.createElement('button');
+                    b.id = 'powerllm-jump';
+                    b.textContent = '↓';
+                    b.title = 'Jump to bottom (End)';
+                    b.style.cssText = 'position:fixed;bottom:90px;right:24px;z-index:2147483647;width:40px;height:40px;border-radius:50%;border:1px solid #5f6368;background:#1a1a2e;color:#fff;font-size:18px;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.4)';
+                    b.addEventListener('click', () => { const el2 = target || scroller(); el2.scrollTo ? el2.scrollTo({ top: el2.scrollHeight, behavior: 'smooth' }) : window.scrollTo(0, document.body.scrollHeight); });
+                    document.body.appendChild(b);
+                    this.pillEl = b;
+                } else if (!up && this.pillEl) { this.pillEl.remove(); this.pillEl = null; }
+            };
+        },
+
+        // -- 4. Nice scroll (gripe #13: scroll-snap hijack) + End key (#14) --
+        niceScroll() {
+            const css = document.createElement('style');
+            css.textContent = '* { scroll-behavior: auto !important; scroll-snap-type: none !important; } [class*="snap"] { scroll-snap-align: none !important; }';
+            document.head.appendChild(css);
+            document.addEventListener('keydown', (e) => {
+                if (e.key === 'End' && !e.altKey && !e.ctrlKey) {
+                    const el = document.scrollingElement;
+                    window.scrollTo(0, document.body.scrollHeight);
+                    const cands = document.querySelectorAll('[class*="scroll"]');
+                    for (const c of cands) if (c.scrollHeight > window.innerHeight * 1.5) c.scrollTop = c.scrollHeight;
+                }
+            });
+        },
+
+        // -- 5. Input refocus after response (gripe #10) --
+        inputFocus() {
+            let wasFocused = false;
+            document.addEventListener('focusin', (e) => { if (e.target && e.target.tagName === 'TEXTAREA') wasFocused = true; });
+            const gen = () => !!document.querySelector('[data-testid="stop-button"], [aria-label*="Stop" i]');
+            let wasGen = false;
+            setInterval(() => {
+                const g = gen();
+                if (wasGen && !g && wasFocused) { // stream just ended
+                    const ta = document.querySelector('textarea');
+                    if (ta && document.activeElement !== ta) { ta.focus(); wasFocused = false; }
+                }
+                wasGen = g;
+            }, 700);
+        },
+
+        // -- 6. Prompt history (gripe: lost prompts; recall with Up in empty composer) --
+        promptHistory() {
+            this.phList = [];
+            const phKey = 'powerllm_prompts::' + location.hostname;
+            try { this.phList = JSON.parse(localStorage.getItem(phKey) || '[]'); } catch (e) { this.phList = []; }
+            document.addEventListener('keydown', (e) => {
+                const ta = e.target;
+                if (!ta || ta.tagName !== 'TEXTAREA' || ta.value !== '') return;
+                if (e.key === 'ArrowUp') {
+                    if (this.phList.length) { e.preventDefault(); ta.value = this.phList[this.phList.length - 1]; ta.setSelectionRange(ta.value.length, ta.value.length); }
+                }
+            });
+            const capture = (e) => {
+                const ta = e.target;
+                if (!ta || ta.tagName !== 'TEXTAREA' || !ta.value.trim()) return;
+                const v = ta.value.trim();
+                if (this.phList[this.phList.length - 1] !== v) {
+                    this.phList.push(v);
+                    if (this.phList.length > 100) this.phList.shift();
+                    try { localStorage.setItem(phKey, JSON.stringify(this.phList.slice(-100))); } catch (err) {}
+                }
+            };
+            // record on Enter-send or unload
+            document.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.ctrlKey) capture(e); }, true);
+            window.addEventListener('beforeunload', capture);
+        },
+
+        // -- 7. Enter-send mode toggle (gripe #8) --
+        enterMode() {
+            document.addEventListener('keydown', (e) => {
+                const ta = e.target;
+                if (!ta || ta.tagName !== 'TEXTAREA') return;
+                if (e.key === 'Enter' && !e.ctrlKey && !e.metaKey) { e.stopImmediatePropagation(); e.preventDefault(); }
+                if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { /* let site send */ }
+            }, true);
+        },
+
+        // -- 8. Plain-markdown copy (gripe #16: HTML clipboard) --
+        clipboardPlain() {
+            // our Alt+C already writes plain text; ensure any programmatic copy on
+            // our own outputs is plain by keeping writeText usage (no fix needed for
+            // site copies we don't control; our export copy is already clean).
+        },
+
+        // -- 10. Sound on complete (GF 564339 + response-ready-notifier pattern) --
+        soundOnComplete() {
+            // tiny data-URI beep — no external asset, no CSP issue
+            const BEEP = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQAAAAA=';
+            const gen = () => !!document.querySelector('[data-testid="stop-button"], [data-testid="stop"], [aria-label*="Stop" i]');
+            let wasGen = false;
+            setInterval(() => {
+                const g = gen();
+                if (wasGen && !g) {
+                    try { new Audio(BEEP).play().catch(() => {}); } catch (e) {}
+                    if (document.title) {
+                        const t = document.title;
+                        document.title = '✅ ' + t;
+                        setTimeout(() => { document.title = t; }, 1200);
+                    }
+                }
+                wasGen = g;
+            }, 700);
+        },
+
+        // -- 9. Mobile banner hiding (gripe #28: sticky upsell banners) --
+        hideMobileBanners() {
+            if (!/Mobi|Android|iPhone|iPad/i.test(navigator.userAgent)) return;
+            const css = document.createElement('style');
+            css.textContent = '[class*="banner"], [class*="Banner"], [class*="upsell"], [class*="install-app"], [class*="sticky-bar"] { display: none !important; }';
+            document.head.appendChild(css);
+        }
+    };
+
+    //================================================================================
+    // v2.6 CLAUDE QUOTA BAR — /api/organizations/<org>/usage (GF 567949 technique)
+    //================================================================================
+    const ClaudeQuotaBar = {
+        timer: null,
+        barEl: null,
+
+        async fetchUsage() {
+            try {
+                const org = await ClaudeApi.ensureOrg();
+                const data = await apiFetch(`/api/organizations/${org}/usage`, { accept: 'application/json' });
+                if (!data) return null;
+                const five = data.five_hour && data.five_hour.utilization;
+                const seven = data.seven_day && data.seven_day.utilization;
+                return { five, seven };
+            } catch (e) { return null; }
+        },
+
+        pct(x) { return Math.max(0, Math.min(100, Math.round(x * 100))); },
+
+        async tick() {
+            const u = await this.fetchUsage();
+            if (!u || !this.barEl) return;
+            const f = this.pct(u.five || 0);
+            const w = this.pct(u.seven || 0);
+            this.barEl.textContent = `5h ${f}% · week ${w}%`;
+            this.barEl.style.background = (f > 80 || w > 80) ? '#b3261e' : (f > 50 ? '#e8710a' : '#1f883d');
+        },
+
+        start() {
+            if (PLATFORM.id !== 'claude') { log('Quota bar: Claude only (other platforms later).', 'info'); return; }
+            if (this.barEl) return;
+            this.barEl = document.createElement('div');
+            this.barEl.id = 'powerllm-quota-bar';
+            this.barEl.style.cssText = 'position:fixed;top:0;left:0;right:0;height:3px;z-index:2147483647;color:#fff;font:10px monospace;line-height:3px;text-align:center;cursor:default;';
+            document.body.appendChild(this.barEl);
+            this.tick();
+            this.timer = setInterval(() => this.tick(), 120000); // 2 min refresh
+        },
+
+        stop() {
+            if (this.timer) clearInterval(this.timer);
+            if (this.barEl) { this.barEl.remove(); this.barEl = null; }
+        }
+    };
+
+    //================================================================================
+    // v2.6 DEEPSEEK REAL TOKEN USAGE — /api/v0/chat/history_messages accumulated
+    // (DeepSeek Enhance GF 592029 technique; strictly better than estimate)
+    //================================================================================
+    const DeepSeekUsage = {
+        timer: null,
+        hudEl: null,
+        lastUsage: null,
+
+        async fetchUsage() {
+            try {
+                const data = await apiFetch('/api/v0/chat/history_messages?summarize=false', { accept: 'application/json' });
+                const msgs = (data && data.data && data.data.messages) || (data && data.messages) || [];
+                // accumulated_token_usage is monotonic — the LAST message carries the session total
+                for (let i = msgs.length - 1; i >= 0; i--) {
+                    const u = msgs[i].accumulated_token_usage;
+                    if (u) return u;
+                }
+            } catch (e) {}
+            return null;
+        },
+
+        async tick() {
+            const u = await this.fetchUsage();
+            if (!u) return;
+            this.lastUsage = u;
+            const total = (u.prompt_tokens || 0) + (u.completion_tokens || 0);
+            const pct = Math.min(100, Math.round(total / 10000)); // 10k context tier
+            if (this.hudEl) {
+                this.hudEl.textContent = `ctx ${total.toLocaleString()} tok · ${pct}%`;
+                this.hudEl.style.background = pct > 80 ? '#b3261e' : pct > 50 ? '#e8710a' : '#1f883d';
+            }
+        },
+
+        start() {
+            if (PLATFORM.id !== 'deepseek') { log('DeepSeek usage: DeepSeek only.', 'info'); return; }
+            if (this.hudEl) return;
+            this.hudEl = document.createElement('div');
+            this.hudEl.id = 'powerllm-ds-usage';
+            this.hudEl.style.cssText = 'position:fixed;bottom:0;right:0;z-index:2147483647;color:#fff;font:11px monospace;padding:2px 8px;border-radius:6px 0 0 0;';
+            document.body.appendChild(this.hudEl);
+            this.tick();
+            this.timer = setInterval(() => this.tick(), 60000);
+        },
+
+        stop() {
+            if (this.timer) clearInterval(this.timer);
+            if (this.hudEl) { this.hudEl.remove(); this.hudEl = null; }
+        }
+    };
+
+    // Boot QOL after DOM is ready (safe on all platforms; guards inside each feature)
+    if (typeof document !== 'undefined' && document.body) {
+        QOL.init();
+    } else if (typeof document !== 'undefined') {
+        document.addEventListener('DOMContentLoaded', () => QOL.init());
+    }
+    //================================================================================
+    // TEST HOOK (Node-based logic tests) — never active in a real userscript env
+    //================================================================================
+
+    if (typeof globalThis !== 'undefined' && globalThis.__POWERLLM_TEST__) {
+        globalThis.__POWERLLM_EXPORTS__ = {
+            CONFIG, DEFAULT_CONFIG,
+            prepareMessageList, compressIndices, formatRangeNote, firstSentencePreview,
+            generateMarkdown, generateJSON, generateTXT, generateCSV, generateHTML,
+            buildFrontMatter, buildTOC, buildFilenameFromTemplate, extractTitleTags,
+            createZip, crc32, stripEmojisSafe, estimateTokens, csvEscape,
+            buildExport, emptyConversation, PLATFORM_TABLE, PLATFORM, collateTurns,
+            appendImageAppendix,
+            // v2
+            generateJSONL, generateShareGPT, generateAlpaca,
+            ChatGPTApi, ClaudeApi, GeminiApi, GrokApi, DeepSeekApi, QwenApi, ZaiApi, KimiApi, DuckApi,
+            NetSniffer, API_ENGINES, SNIFFER_PLATFORMS,
+            GenericTurbo, BranchTrees, ROOT_SENTINEL,
+            ARTIFACT_LABELS, renderArtifactsMarkdown,
+            // v2.1
+            VeniceApi, ClaudeArtifacts, ChatGPTCanvas, GammaDeck, MIME_TO_FENCE,
+            enrichWithArtifacts, extractGenericPageArtifact,
+            // v2.2
+            Turbo, CORNERS, SITE_ADAPTERS, FAB_ICON_SVG, FAB_ICON_SPINNER,
+            // v2.3
+            mergeApiWithDomConversation, ZaiUser,
+            // v2.4
+            MistralApi, PoeApi, CopilotApi, PplxApi, LMArenaApi, claudeOrgFromCookie, QOL,
+            HuggingChatApi, CharacterAIApi, SakanaApi, StepFunApi, ClaudeQuotaBar, DeepSeekUsage, collectFootnotes
+        };
+        return; // skip DOM init in test mode
+    }
+
+    if (typeof document !== 'undefined') {
+        if (document.readyState === 'loading') {
+            window.addEventListener('DOMContentLoaded', initialize);
+        } else {
+            setTimeout(initialize, 0);
+        }
+    }
+
+})();

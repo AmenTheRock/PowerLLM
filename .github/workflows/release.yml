@@ -1,0 +1,36 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Extract script version
+        id: ver
+        run: |
+          version=$(grep -m1 -oP '(?<=@version\s+)\S+' PowerLLM.user.js)
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Create release and attach script
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_name }}
+          name: PowerLLM v${{ steps.ver.outputs.version }}
+          files: PowerLLM.user.js
+          body: |
+            PowerLLM v${{ steps.ver.outputs.version }} — Ultimate AI Chat Exporter.
+
+            Install: open `PowerLLM.user.js` from this release (raw) in Tampermonkey,
+            or use the always-current link:
+            https://raw.githubusercontent.com/AmenTheRock/PowerLLM/main/PowerLLM.user.js
+
+            See CHANGELOG.md for what changed.
