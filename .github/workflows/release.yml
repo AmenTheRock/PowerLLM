@@ -17,7 +17,7 @@ jobs:
       - name: Extract script version
         id: ver
         run: |
-          version=$(grep -m1 -oP '(?<=@version\s+)\S+' PowerLLM.user.js)
+          version=$(awk '/@version/ {print $2; exit}' PowerLLM.user.js)
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
       - name: Create release and attach script
