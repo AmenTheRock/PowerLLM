@@ -8,7 +8,7 @@
 // @supportURL   https://github.com/AmenTheRock/PowerLLM/issues
 // @updateURL    https://raw.githubusercontent.com/AmenTheRock/PowerLLM/main/PowerLLM.user.js
 // @downloadURL  https://raw.githubusercontent.com/AmenTheRock/PowerLLM/main/PowerLLM.user.js
-// @description  Ultimate AI chat exporter + optimizer. v2.1: Venice native engine (decrypts the local encrypted IndexedDB via tweetnacl secretbox — verified live), provider-output artifacts: Claude Artifacts + Project docs, ChatGPT Canvas, Gamma decks (gamma.app + *.gamma.site), NotebookLM Studio outputs, generic output-page capture. v2: native API engines for ChatGPT, Claude, Gemini, Grok, DeepSeek, Qwen, Z.ai, Kimi, Duck.ai + universal NetSniffer for notrack.ai, Meta AI, Manus, Genspark, LMArena, orbio.so, STORM. Branch Explorer (Claude tree + jump). QOL toggles: AutoPin, copy-code, Wide, Zen, Keep-alive, Auto-continue, Token HUD. Turbo DOM pruning on every platform with Shadow Store. Formats: MD, JSON, JSONL, ShareGPT, Alpaca, TXT, CSV, HTML, PDF, ZIP. Message ranges + picker, images, YAML+TOC, Watch Mode, Vault, hotkeys.
+// @description  Export AI chats to Markdown, HTML, PDF, JSON, JSONL, ShareGPT, Alpaca, TXT, CSV or ZIP from 25+ platforms: ChatGPT, Claude, Gemini, AI Studio, Grok, Copilot, Perplexity, DeepSeek, Qwen, Z.AI, Kimi, Poe, Venice AI, Meta AI, Manus, NotebookLM, LMArena, Genspark and more. Adds a Branch Explorer, draft saver, wide/zen modes, one-click backup, image embedding, watch mode and Turbo — 100% local, nothing leaves your browser.
 // @match        https://aistudio.google.com/*
 // @match        https://chatgpt.com/*
 // @match        https://chat.openai.com/*
