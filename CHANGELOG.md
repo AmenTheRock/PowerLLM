@@ -2,6 +2,13 @@
 
 All notable changes to PowerLLM are documented here.
 
+## v2.6.3 — 2026-12-22 (Greasy Fork launch)
+
+- Greasy Fork listing is live and linked as the recommended install source.
+- Friendlier `@description`; version bump so the listing can sync this release.
+- README rebuilt: plain headings, Greasy Fork + GitHub install paths, badges,
+  both update channels documented.
+
 ## v2.6.2 — 2026-12-20 (GitHub launch)
 
 - **GitHub repo deployed** at `AmenTheRock/PowerLLM`; `@updateURL` / `@downloadURL`

@@ -1,14 +1,14 @@
 // ==UserScript==
 // @name         PowerLLM — Ultimate AI Chat Exporter
 // @namespace    https://github.com/AmenTheRock
-// @version      2.6.2
+// @version      2.6.3
 // @author       AmenTheRock
 // @license      AGPL-3.0
 // @homepageURL  https://github.com/AmenTheRock/PowerLLM
 // @supportURL   https://github.com/AmenTheRock/PowerLLM/issues
 // @updateURL    https://raw.githubusercontent.com/AmenTheRock/PowerLLM/main/PowerLLM.user.js
 // @downloadURL  https://raw.githubusercontent.com/AmenTheRock/PowerLLM/main/PowerLLM.user.js
-// @description  Export AI chats to Markdown, HTML, PDF, JSON, JSONL, ShareGPT, Alpaca, TXT, CSV or ZIP from 25+ platforms: ChatGPT, Claude, Gemini, AI Studio, Grok, Copilot, Perplexity, DeepSeek, Qwen, Z.AI, Kimi, Poe, Venice AI, Meta AI, Manus, NotebookLM, LMArena, Genspark and more. Adds a Branch Explorer, draft saver, wide/zen modes, one-click backup, image embedding, watch mode and Turbo — 100% local, nothing leaves your browser.
+// @description  One script for every AI chat: export ChatGPT, Claude, Gemini, AI Studio, Grok, Copilot, Perplexity, DeepSeek, Qwen, Z.ai, Kimi, Poe, Venice AI, Meta AI, Manus, NotebookLM, LMArena, Genspark and 25+ more platforms to Markdown, HTML, PDF, JSON, JSONL, ShareGPT, Alpaca, TXT, CSV or ZIP. Branch Explorer, draft saver, wide/zen modes, one-click backup, embedded images, watch mode and Turbo included. 100% local — nothing leaves your browser.
 // @match        https://aistudio.google.com/*
 // @match        https://chatgpt.com/*
 // @match        https://chat.openai.com/*
@@ -202,7 +202,7 @@
 
     // v2.3: single source of truth for the version reported in exported front
     // matter (was a hardcoded "1.0.0" that drifted from the real script version).
-    const SCRIPT_VERSION = '2.6.2';
+    const SCRIPT_VERSION = '2.6.3';
 
     const DEFAULT_CONFIG = {
         // Format & content

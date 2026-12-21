@@ -6,9 +6,13 @@
 
 **One script. Every AI. Export anything.**
 
-A single userscript that adds unified export + optimization powers to **40+ AI chat
-platforms** — Markdown, JSON, training formats, HTML, PDF and ZIP, with embedded
-images, branch exploration, Turbo mode and a full QOL toolkit.
+A single userscript that adds export and optimization tools to **40+ AI chat
+platforms**: Markdown, JSON, training formats, HTML, PDF and ZIP, with embedded
+images, branch exploration, Turbo mode and a QOL toolkit.
+
+[![Greasy Fork](https://img.shields.io/greasyfork/v/612032)](https://greasyfork.org/en/scripts/612032-powerllm-ultimate-ai-chat-exporter)
+[![Installs](https://img.shields.io/greasyfork/dt/612032)](https://greasyfork.org/en/scripts/612032-powerllm-ultimate-ai-chat-exporter)
+[![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue)](LICENSE)
 
 *GLM 5.3 MAX was used to assist with the creation of this userscript.*
 
@@ -16,67 +20,69 @@ images, branch exploration, Turbo mode and a full QOL toolkit.
 
 ---
 
-## 📥 Install (2 minutes)
+## Install (2 minutes)
 
 1. Install [Tampermonkey](https://www.tampermonkey.net/) (or Violentmonkey / Greasemonkey ≥ 4.x)
    for [Chrome](https://chromewebstore.google.com/detail/tampermonkey/dhdgffkkebhmkfjojejmpbldmpobfkfo),
    [Firefox](https://addons.mozilla.org/firefox/addon/tampermonkey/), or Edge.
-2. Open **[`PowerLLM.user.js`](https://raw.githubusercontent.com/AmenTheRock/PowerLLM/main/PowerLLM.user.js)**
-   — Tampermonkey opens an install tab → click **Install**.
-3. Reload your AI chat tab. A blue ⬇ button appears — you're done.
+2. Install the script from one of these sources:
+   - [Greasy Fork](https://greasyfork.org/en/scripts/612032-powerllm-ultimate-ai-chat-exporter) (recommended): open the script page and click Install.
+   - [GitHub](https://raw.githubusercontent.com/AmenTheRock/PowerLLM/main/PowerLLM.user.js): open the raw file and Tampermonkey picks it up.
+3. Reload your AI chat tab. A blue ⬇ button appears; you're done.
 
-**Updates:** the script checks GitHub for new versions automatically and offers them
-inside Tampermonkey. Manual check: Tampermonkey → Utilities → *Check for userscript updates*.
+**Updates:** GitHub installs check for new versions automatically and offer them
+inside Tampermonkey. Manual check: Tampermonkey, Utilities tab, *Check for userscript
+updates*. Greasy Fork installs update through Greasy Fork itself, and the listing is
+kept in sync with this repository.
 
-**From Greasyfork:** a Greasyfork listing is planned — until then, install from GitHub.
-
-## 🚀 Your first export
+## Your first export
 
 Open any supported AI chat and click the **⬇ button** (drag it anywhere, it snaps to
 a corner):
 
-- **Pick a format** — Markdown, JSON, JSONL, ShareGPT, Alpaca, TXT, CSV, HTML, PDF, ZIP
-- **Pick the messages** — the whole chat, a range (`3-12`), or tick messages in the **picker**
-- **Images included** — screenshots/artifacts are embedded as base64 inside MD/HTML/JSON, or bundled in ZIP
-- **Export** — the file downloads as `{chat title}_{date}.{ext}` with author metadata
+- **Pick a format**: Markdown, JSON, JSONL, ShareGPT, Alpaca, TXT, CSV, HTML, PDF, ZIP
+- **Pick the messages**: the whole chat, a range (`3-12`), or tick messages in the picker
+- **Images included**: screenshots and artifacts are embedded as base64 inside MD/HTML/JSON, or bundled in ZIP
+- **Export**: the file downloads as `{chat title}_{date}.{ext}` with author metadata
 
-Three more ways in: **right-click** the ⬇ button for the quick menu, use the
-**Tampermonkey menu**, or press **Alt+M**. Export never leaves your machine.
+Three more ways in: right-click the ⬇ button for the quick menu, use the
+Tampermonkey menu, or press `Alt+M`. Export never leaves your machine.
 
-## 📤 Export formats
+## Export formats
 
 | Format | Best for |
 | --- | --- |
-| **Markdown** | Reading, Obsidian/Notion — YAML front-matter, table of contents, optional embedded images |
-| **JSON / JSONL** | Backups and pipelines — full message data (JSONL = one message per line) |
-| **ShareGPT / Alpaca** | Fine-tuning datasets — standard training formats |
+| **Markdown** | Reading, Obsidian/Notion: YAML front-matter, table of contents, optional embedded images |
+| **JSON / JSONL** | Backups and pipelines: full message data (JSONL = one message per line) |
+| **ShareGPT / Alpaca** | Fine-tuning datasets: standard training formats |
 | **TXT** | Plain text, no formatting |
-| **CSV** | Spreadsheets — one row per message |
+| **CSV** | Spreadsheets: one row per message |
 | **HTML** | Styled standalone page, opens anywhere |
 | **PDF** | Print-ready document via a print window |
 | **ZIP** | Chat + images bundled in one archive |
 
-## 🧰 Power tools
+## Power tools
 
-- **Branch Explorer** — edited or regenerated a message? Walk the whole version tree
+- **Branch Explorer**: edited or regenerated a message? Walk the whole version tree
   and jump between branches (Claude, ChatGPT).
-- **Watch Mode** — records the chat in real time as you talk, including branch
-  switches — nothing is lost even if the page crashes.
-- **Vault** — local snapshot archive: re-export any past snapshot, or export them
+- **Watch Mode**: records the chat in real time as you talk, including branch
+  switches, so nothing is lost even if the page crashes.
+- **Vault**: a local snapshot archive. Re-export any past snapshot, or export them
   all as one ZIP.
-- **Turbo mode** — prunes the DOM on long threads to keep scrolling fast, while a
+- **Turbo mode**: prunes the DOM on long threads to keep scrolling fast, while a
   Shadow Store guarantees exports stay complete.
-- **Draft guard** — a half-written prompt is saved per chat and restored when you
+- **Draft guard**: a half-written prompt is saved per chat and restored when you
   come back; once you send it, it's cleared.
-- **Artifact capture** — exports Claude Artifacts & Project docs, ChatGPT Canvas,
-  Gamma decks, NotebookLM Studio outputs (slides/notes/audio overviews) — plus a
-  generic capture for other "not easily exportable" outputs.
-- **One-click backup** — export all conversations at once where the platform API allows it.
+- **Artifact capture**: Claude Artifacts & Project docs, ChatGPT Canvas, Gamma
+  decks, NotebookLM Studio outputs (slides/notes/audio overviews), plus a generic
+  capture for other not-easily-exportable outputs.
+- **One-click backup**: export all conversations at once, where the platform API
+  allows it.
 
-## ✨ QOL toolkit
+## QOL toolkit
 
 Open **Settings** (Tampermonkey menu / right-click menu / ⬇ button) and toggle
-anything — every option works independently:
+anything; every option works independently:
 
 AutoPin (stick to bottom) · Copy buttons on code blocks · Auto-collapse long code ·
 Wide mode · Zen mode (hide sidebars) · Keep-alive heartbeat · Auto-continue
@@ -86,7 +92,7 @@ Refocus input after response · Prompt history (↑ in empty input) · Enter sen
 (off = Ctrl+Enter) · Sound when response completes · Warn before exporting
 mid-stream · Claude quota bar (5h/week) · DeepSeek real token usage
 
-## ⌨️ Hotkeys
+## Hotkeys
 
 | Key | Action |
 | --- | --- |
@@ -97,7 +103,7 @@ mid-stream · Claude quota bar (5h/week) · DeepSeek real token usage
 | `Alt+C` | Copy last reply (collapse code blocks on AI Studio) |
 | `Ctrl+Shift+E` | Quick Markdown export |
 
-## 🌐 Supported platforms (40+)
+## Supported platforms (40+)
 
 <details>
 <summary><b>Click to expand the full list</b></summary>
@@ -119,26 +125,26 @@ other hard-to-export content
 
 </details>
 
-## ❓ FAQ
+## FAQ
 
-**Does anything get uploaded?** No. PowerLLM is fully local — exports are built in
+**Does anything get uploaded?** No. PowerLLM is fully local: exports are built in
 your browser and saved straight to your disk. No accounts, no telemetry, no servers.
 
-**Will Turbo mode corrupt my exports?** No — while Turbo prunes the visible DOM for
-speed, every export is rebuilt from the intercepted message cache, so downloads
-stay complete even mid-prune.
+**Will Turbo mode corrupt my exports?** No. Turbo prunes the visible DOM for speed,
+but every export is rebuilt from the intercepted message cache, so downloads stay
+complete even mid-prune.
 
-**Does it work while a response is still streaming?** Yes — it warns you first
+**Does it work while a response is still streaming?** Yes, and it warns you first
 (toggleable), so you don't accidentally export a half-finished reply.
 
 **Mobile?** Needs a browser that runs userscript extensions, e.g. Firefox for
 Android with Tampermonkey.
 
-**A site isn't listed — will it work?** Maybe. The NetSniffer engine often picks
+**A site isn't listed, will it work?** Maybe. The NetSniffer engine often picks
 up any chat that speaks JSON over the network; if it doesn't, open an issue with
 the site name.
 
-## 🙏 Credits & lineage
+## Credits & lineage
 
 PowerLLM is a fusion of nine great exporters, unified into one script:
 
@@ -154,10 +160,10 @@ PowerLLM is a fusion of nine great exporters, unified into one script:
 | AI Chat Markdown Exporter | MUSTAFA HAKAN | Draggable button, corner snapping |
 | AI Chat Exporter | RevivalStack (Mic Mejia) | YAML front matter, TOC, filename templates |
 
-…plus the Venice AI Exporter (D4vRAM369) PDF print pipeline. Thank you all.
+...plus the Venice AI Exporter (D4vRAM369) PDF print pipeline. Thank you all.
 
-## 📄 License
+## License
 
-[AGPL-3.0](LICENSE) — inherited from the AGPL-licensed base scripts above.
+[AGPL-3.0](LICENSE), inherited from the AGPL-licensed base scripts above.
 
 **GLM 5.3 MAX was used to assist with the creation of this userscript.**
