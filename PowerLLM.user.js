@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         PowerLLM — Ultimate AI Chat Exporter
 // @namespace    https://github.com/AmenTheRock
-// @version      2.6.3
+// @version      2.6.4
 // @author       AmenTheRock
 // @license      AGPL-3.0
 // @homepageURL  https://github.com/AmenTheRock/PowerLLM
@@ -202,7 +202,7 @@
 
     // v2.3: single source of truth for the version reported in exported front
     // matter (was a hardcoded "1.0.0" that drifted from the real script version).
-    const SCRIPT_VERSION = '2.6.3';
+    const SCRIPT_VERSION = '2.6.4';
 
     const DEFAULT_CONFIG = {
         // Format & content
@@ -5052,7 +5052,7 @@ ${artifactsHtml}
             this.checkboxRefs.autoPinCheck = mkQol('exp-autopin', 'AutoPin (stick to bottom)', 'AUTOPIN', (v) => { if (v) AutoPin.start(); else AutoPin.stop(); });
             this.checkboxRefs.copyCodeCheck = mkQol('exp-copycode', 'Copy buttons on code blocks', 'COPY_CODE', (v) => { if (v) CopyCode.start(); else CopyCode.stop(); });
             this.checkboxRefs.autoCollapseCheck = mkQol('exp-autocollapse', 'Auto-collapse long code', 'AUTO_COLLAPSE_CODE');
-            this.checkboxRefs.wideCheck = mkQol('exp-wide', 'Wide mode (CSS)', 'WIDE_MODE', (v) => { if (v) WideMode.enable(); else WideMode.disable(); });
+            this.checkboxRefs.wideCheck = mkQol('exp-wide', 'Wide mode (CSS + scanner)', 'WIDE_MODE', (v) => { if (v) WideMode.enable(); else WideMode.disable(); });
             this.checkboxRefs.zenCheck = mkQol('exp-zen', 'Zen mode (hide sidebars)', 'ZEN_MODE', (v) => { if (v) ZenMode.enable(); else ZenMode.disable(); });
             this.checkboxRefs.keepAliveCheck = mkQol('exp-keepalive', 'Keep-alive heartbeat', 'KEEP_ALIVE', (v) => { if (v) KeepAlive.start(); else KeepAlive.stop(); });
             this.checkboxRefs.autoContinueCheck = mkQol('exp-autocontinue', 'Auto-continue generation', 'AUTO_CONTINUE', (v) => { if (v) AutoContinue.start(); else AutoContinue.stop(); });
@@ -7610,22 +7610,30 @@ ${artifactsHtml}
     };
 
     //================================================================================
-    // WIDE MODE — CSS injection for a wider chat column (wide-screen scripts style)
+    // WIDE MODE — per-platform CSS + universal computed-style scanner
     //================================================================================
-
+    // v2.6.4: static selectors alone kept missing the real width caps (these DOMs
+    // change monthly), so wide mode "did barely anything" on most sites. Two layers:
+    //   1) known per-platform CSS from the verified widescreen scripts (kept);
+    //   2) a universal runtime scanner: inside main/[role=main], find layout
+    //      containers whose COMPUTED max-width is a hard pixel cap and mark them
+    //      [data-powerllm-widen]; one injected rule sets max-width:none on them all.
+    //      Re-runs (debounced) via MutationObserver on added nodes + on resize, so
+    //      SPA route changes and virtualized lists stay widened.
+    // Safety rules (so the old z.ai "96% made it narrower" class of bug can't
+    // recur): only ever WIDEN (max-width:none is never smaller than any existing
+    // cap); never touch nav/aside/header/footer, dialogs, fixed/sticky bars,
+    // media/inline elements, or small (<320px) and near-full-width (>=92vw) caps;
+    // never touch elements without nested block children (that keeps prose
+    // measures and images at their readable width).
     const WideMode = {
         styleEl: null,
-        // v2.6 rewrite. The old broad selectors ('[class*="max-w"]', 'main') either
-        // missed the real width-capping elements (no effect on most sites) or hit
-        // containers that should size to their content — on z.ai the 96% cap made
-        // the turn column NARROWER than before ("makes things smaller").
-        // New rules come from the 4 verified widescreen scripts in the catalog:
-        //  - GF 494023 (Widescreen Ultra Fast): .text-token-text-primary>div>div
-        //  - GF 564598 (ChatGPT Ultimate): override CSS vars --thread-content-max-width
-        //  - GF 513461 (Wide Screen): escaped Tailwind .xl\:max-w-\[48rem\]
-        //  - GF 534072 (3-platform WideScreen): per-host rules, --userscript-claude-width
-        // Key principle: only WIDEN (max-width:100% on capped elements). Never set
-        // width on flexible containers, never cap something that was uncapped.
+        scanEl: null,
+        observer: null,
+        scanTimer: null,
+        onResize: null,
+        ATTR: 'data-powerllm-widen',
+
         cssForPlatform() {
             const css = {
                 // ChatGPT: CSS-var override + direct message-column selectors
@@ -7668,20 +7676,98 @@ ${artifactsHtml}
             return css[PLATFORM.id] || css.generic;
         },
 
-        // Re-apply on SPA route changes (UltraWide 557270 technique): most sites
-        // re-mount the DOM and some strip inline layout; a light observer keeps
-        // the style effective. The <style> itself persists in <head>, so this is
-        // only needed for platforms that rewrite the container nodes.
+        // ---- universal scanner (v2.6.4) ----
+        SCAN_CSS: '[data-powerllm-widen] { max-width: none !important; }',
+        SCAN_SKIP: 'nav,aside,header,footer,[role="dialog"],[aria-modal="true"],dialog,template',
+        BLOCK_CHILD_SEL: 'div, section, article, main, form, ul, ol, table, li, p, h1, h2, h3, h4, h5, h6, blockquote, pre',
+
+        isLayoutContainer(el) {
+            const t = el.tagName;
+            return t === 'DIV' || t === 'SECTION' || t === 'MAIN' || t === 'ARTICLE' || t === 'FORM' || t.includes('-'); // custom elements too
+        },
+
+        // Mark every capped layout container inside the chat region.
+        scan() {
+            if (typeof document === 'undefined' || !document.body || document.hidden) return;
+            const root = document.querySelector('main, [role="main"]') || document.body;
+            const vw = Math.max(320, (typeof window !== 'undefined' && window.innerWidth) || document.documentElement.clientWidth || 1280);
+            const capMax = vw * 0.92;      // near-full-width caps are left alone
+            const capMin = 320;            // small caps (chips, avatars, code) left alone
+            let checked = 0;
+            const els = root.querySelectorAll('div,section,article,main,form');
+            for (const el of els) {
+                if (checked++ > 3000) break;                 // perf guard on huge DOMs
+                if (el.hasAttribute(this.ATTR)) continue;
+                if (!this.isLayoutContainer(el)) continue;
+                // needs a block-level child: columns contain message blocks,
+                // while prose measures / image wrappers do not
+                if (!el.querySelector(this.BLOCK_CHILD_SEL)) continue;
+                let cs;
+                try { cs = getComputedStyle(el); } catch (e) { continue; }
+                if (!cs) continue;
+                const pos = cs.position;
+                if (pos === 'fixed' || pos === 'sticky' || pos === 'absolute') continue;
+                const disp = cs.display;
+                if (disp === 'none' || disp === 'inline' || disp === 'inline-block') continue;
+                const mw = cs.maxWidth;
+                if (!mw || mw === 'none') continue;
+                if (/[a-z(]/i.test(mw.replace(/^-?\d+(\.\d+)?(px|%)$/, ''))) continue; // keywords/min()/max() — skip
+                const px = parseFloat(mw);
+                if (!Number.isFinite(px)) continue;
+                if (mw.endsWith('%')) {
+                    // unresolved percentage (relative to parent): any cap < 100% can
+                    // only be widened by max-width:none — never narrower
+                    if (px >= 100 || px < 15) continue;
+                } else if (px < capMin || px >= capMax) continue;
+                try { if (el.closest(this.SCAN_SKIP)) continue; } catch (e) { continue; }
+                el.setAttribute(this.ATTR, '');
+            }
+        },
+
+        scheduleScan() {
+            if (this.scanTimer) return;
+            this.scanTimer = setTimeout(() => {
+                this.scanTimer = null;
+                try { this.scan(); } catch (e) { log(`Wide scan: ${e.message}`, 'info'); }
+            }, 400);
+        },
+
+        // Re-scan on SPA route changes (UltraWide 557270 technique) and on DOM
+        // growth: most sites re-mount capped nodes when navigating or when
+        // virtualized lists re-render. The <style> elements persist in <head>;
+        // only the ATTR markers need refreshing.
         enable() {
             if (this.styleEl) return;
             this.styleEl = document.createElement('style');
             this.styleEl.id = 'powerllm-wide';
-            this.styleEl.textContent = `/* PowerLLM Wide Mode v2.6 */\n${this.cssForPlatform()}`;
+            this.styleEl.textContent = `/* PowerLLM Wide Mode v2.6.4 */\n${this.cssForPlatform()}`;
             document.head.appendChild(this.styleEl);
+
+            this.scanEl = document.createElement('style');
+            this.scanEl.id = 'powerllm-wide-scan';
+            this.scanEl.textContent = `/* PowerLLM Wide Mode v2.6.4 scanner */\n${this.SCAN_CSS}`;
+            document.head.appendChild(this.scanEl);
+
+            this.scheduleScan();
+            this.observer = new MutationObserver((muts) => {
+                for (const m of muts) {
+                    if (m.addedNodes && m.addedNodes.length) { this.scheduleScan(); break; }
+                }
+            });
+            this.observer.observe(document.body, { childList: true, subtree: true });
+            this.onResize = () => this.scheduleScan();
+            window.addEventListener('resize', this.onResize);
         },
 
         disable() {
+            if (this.observer) { this.observer.disconnect(); this.observer = null; }
+            if (this.scanTimer) { clearTimeout(this.scanTimer); this.scanTimer = null; }
+            if (this.onResize && typeof window !== 'undefined') { window.removeEventListener('resize', this.onResize); this.onResize = null; }
+            if (this.scanEl) { this.scanEl.remove(); this.scanEl = null; }
             if (this.styleEl) { this.styleEl.remove(); this.styleEl = null; }
+            try {
+                document.querySelectorAll(`[${this.ATTR}]`).forEach((el) => el.removeAttribute(this.ATTR));
+            } catch (e) {}
         },
 
         toggle() {
@@ -9437,83 +9523,259 @@ ${artifactsHtml}
     };
 
     //================================================================================
-    // v2.6 CLAUDE QUOTA BAR — /api/organizations/<org>/usage (GF 567949 technique)
+    // v2.6.4 CLAUDE QUOTA BAR — /api/organizations/<org>/usage
+    // (GF 567949 Claude Inline Usage Tracker + GF 570390 technique)
     //================================================================================
+    // v2.6.3 bug: utilization was multiplied by 100 as if it were a 0-1 fraction,
+    // so any real usage clamped to "100%" and idle showed "0%" — the bar could
+    // literally never display anything in between. claude.ai reports utilization
+    // ALREADY as a 0-100 percentage; both reference scripts clamp directly.
+    // Two payload shapes are handled:
+    //   legacy: { five_hour:{utilization,resets_at}, seven_day:{...} }
+    //   newer:  { rate_limits:[{window_duration|type, used_percentage|utilization,
+    //             resets_at}] }
     const ClaudeQuotaBar = {
         timer: null,
         barEl: null,
+        fillEl: null,
+        textEl: null,
+        onVisible: null,
+        lastTickAt: 0,
+
+        // Pure parser (unit-tested): -> { five:{pct,resets}|null, seven:{...}|null } | null
+        parseUsage(data) {
+            if (!data || typeof data !== 'object') return null;
+            const out = { five: null, seven: null };
+            const num = (v) => (typeof v === 'number' && Number.isFinite(v)) ? v : null;
+            if (data.five_hour && typeof data.five_hour === 'object') {
+                const p = num(data.five_hour.utilization ?? data.five_hour.percent);
+                if (p !== null) out.five = { pct: p, resets: data.five_hour.resets_at || data.five_hour.expires_at || null };
+            }
+            if (data.seven_day && typeof data.seven_day === 'object') {
+                const p = num(data.seven_day.utilization ?? data.seven_day.percent);
+                if (p !== null) out.seven = { pct: p, resets: data.seven_day.resets_at || data.seven_day.expires_at || null };
+            }
+            if (Array.isArray(data.rate_limits)) {
+                for (const item of data.rate_limits) {
+                    if (!item || typeof item !== 'object') continue;
+                    const w = String(item.window_duration || item.type || item.limit_type || '').toLowerCase();
+                    const p = num(item.used_percentage ?? item.utilization ?? item.percent);
+                    if (p === null) continue;
+                    const resets = item.resets_at || item.reset_at || null;
+                    if (!out.five && /(5h|five.?hour|session)/.test(w)) out.five = { pct: p, resets };
+                    else if (!out.seven && /(7d|seven.?day|week)/.test(w)) out.seven = { pct: p, resets };
+                }
+            }
+            return (out.five || out.seven) ? out : null;
+        },
 
         async fetchUsage() {
             try {
                 const org = await ClaudeApi.ensureOrg();
                 const data = await apiFetch(`/api/organizations/${org}/usage`, { accept: 'application/json' });
-                if (!data) return null;
-                const five = data.five_hour && data.five_hour.utilization;
-                const seven = data.seven_day && data.seven_day.utilization;
-                return { five, seven };
+                return this.parseUsage(data);
             } catch (e) { return null; }
         },
 
-        pct(x) { return Math.max(0, Math.min(100, Math.round(x * 100))); },
+        // utilization is ALREADY a percentage (0-100) — clamp only, never scale.
+        pct(x) { return Math.max(0, Math.min(100, Math.round(x || 0))); },
 
-        async tick() {
+        resetIn(iso) {
+            if (!iso) return '';
+            const ms = new Date(iso).getTime() - Date.now();
+            if (!Number.isFinite(ms) || ms <= 0) return '';
+            const mins = Math.max(1, Math.round(ms / 60000));
+            if (mins < 60) return `${mins}m left`;
+            return `${Math.floor(mins / 60)}h${String(mins % 60).padStart(2, '0')} left`;
+        },
+
+        async tick(force = false) {
+            if (!this.barEl || typeof document === 'undefined') return;
+            // throttle focus-triggered refreshes to one per minute
+            if (!force && Date.now() - this.lastTickAt < 60000) return;
+            this.lastTickAt = Date.now();
             const u = await this.fetchUsage();
-            if (!u || !this.barEl) return;
-            const f = this.pct(u.five || 0);
-            const w = this.pct(u.seven || 0);
-            this.barEl.textContent = `5h ${f}% · week ${w}%`;
-            this.barEl.style.background = (f > 80 || w > 80) ? '#b3261e' : (f > 50 ? '#e8710a' : '#1f883d');
+            if (!this.textEl) return;
+            if (!u) {
+                this.textEl.textContent = 'Claude usage n/a';
+                this.fillEl.style.width = '0%';
+                this.barEl.style.background = '#5f6368';
+                return;
+            }
+            const f = this.pct(u.five ? u.five.pct : 0);
+            const w = this.pct(u.seven ? u.seven.pct : 0);
+            const fin = (u.five === null) ? '' : this.resetIn(u.five.resets);
+            const fTxt = (u.five === null) ? 'n/a' : (f + '%' + (fin ? ' (' + fin + ')' : ''));
+            const wTxt = (u.seven === null) ? 'n/a' : (w + '%');
+            this.textEl.textContent = `Claude · 5h ${fTxt} · week ${wTxt}`;
+            this.fillEl.style.width = `${f}%`;
+            this.barEl.style.background = (f > 80 || w > 80) ? '#b3261e' : (f > 50 || w > 50) ? '#e8710a' : '#1f883d';
         },
 
         start() {
             if (PLATFORM.id !== 'claude') { log('Quota bar: Claude only (other platforms later).', 'info'); return; }
             if (this.barEl) return;
+            // compact chip top-center: fill = 5-hour window, text = both windows
             this.barEl = document.createElement('div');
             this.barEl.id = 'powerllm-quota-bar';
-            this.barEl.style.cssText = 'position:fixed;top:0;left:0;right:0;height:3px;z-index:2147483647;color:#fff;font:10px monospace;line-height:3px;text-align:center;cursor:default;';
+            this.barEl.style.cssText = 'position:fixed;top:0;left:50%;transform:translateX(-50%);z-index:2147483646;color:#fff;font:10px/1 monospace;padding:3px 10px 4px;border-radius:0 0 7px 7px;background:#1f883d;box-shadow:0 1px 4px rgba(0,0,0,.3);cursor:default;overflow:hidden;white-space:nowrap;';
+            this.fillEl = document.createElement('div');
+            this.fillEl.style.cssText = 'position:absolute;left:0;top:0;bottom:0;width:0;background:rgba(255,255,255,.22);pointer-events:none;transition:width .4s;';
+            this.textEl = document.createElement('span');
+            this.textEl.style.cssText = 'position:relative;';
+            this.textEl.textContent = 'Claude usage…';
+            this.barEl.appendChild(this.fillEl);
+            this.barEl.appendChild(this.textEl);
             document.body.appendChild(this.barEl);
-            this.tick();
-            this.timer = setInterval(() => this.tick(), 120000); // 2 min refresh
+            this.lastTickAt = 0;
+            this.tick(true);
+            this.timer = setInterval(() => this.tick(true), 120000); // 2 min refresh
+            this.onVisible = () => { if (!document.hidden) this.tick(false); };
+            document.addEventListener('visibilitychange', this.onVisible);
         },
 
         stop() {
             if (this.timer) clearInterval(this.timer);
-            if (this.barEl) { this.barEl.remove(); this.barEl = null; }
+            if (this.onVisible) document.removeEventListener('visibilitychange', this.onVisible);
+            if (this.barEl) { this.barEl.remove(); this.barEl = null; this.fillEl = null; this.textEl = null; }
         }
     };
 
     //================================================================================
-    // v2.6 DEEPSEEK REAL TOKEN USAGE — /api/v0/chat/history_messages accumulated
-    // (DeepSeek Enhance GF 592029 technique; strictly better than estimate)
+    // v2.6.4 DEEPSEEK REAL TOKEN USAGE — /api/v0/chat/history_messages
+    // (DeepSeek Enhance GF 592029 + webchat-harness technique)
     //================================================================================
+    // v2.6.3 bugs, all fixed against the documented 2026-11 wire format:
+    //   (a) no chat_session_id on the call -> wrong/empty chat;
+    //   (b) no Authorization: Bearer <localStorage.userToken> -> 401;
+    //   (c) wrong response path (data.data.messages; real shape is
+    //       data.data.biz_data.chat_messages);
+    //   (d) accumulated_token_usage read as {prompt_tokens, completion_tokens} —
+    //       it is a NUMBER: the running token total of the whole chat;
+    //   (e) percent divided by a made-up 10k tier instead of the model's real
+    //       context limit (from model_configs, localStorage or client settings).
     const DeepSeekUsage = {
         timer: null,
         hudEl: null,
         lastUsage: null,
+        lastSessionId: null,
+        ctxLimit: null,
+        onVisible: null,
 
-        async fetchUsage() {
-            try {
-                const data = await apiFetch('/api/v0/chat/history_messages?summarize=false', { accept: 'application/json' });
-                const msgs = (data && data.data && data.data.messages) || (data && data.messages) || [];
-                // accumulated_token_usage is monotonic — the LAST message carries the session total
-                for (let i = msgs.length - 1; i >= 0; i--) {
-                    const u = msgs[i].accumulated_token_usage;
-                    if (u) return u;
+        // Pure parser (unit-tested): history_messages payload -> token count.
+        // accumulated_token_usage is a plain number on the newest message (running
+        // total for the whole chat). Object shapes ({total_tokens},
+        // {input_tokens,output_tokens}, {prompt_tokens,completion_tokens}) are
+        // normalized defensively for older API revisions.
+        parseUsage(data) {
+            const biz = data && data.data && data.data.biz_data;
+            const msgs = (biz && biz.chat_messages) || (data && data.data && data.data.messages) || [];
+            const cur = biz && biz.chat_session && biz.chat_session.current_message_id;
+            const isNum = (v) => (typeof v === 'number' && Number.isFinite(v) && v > 0);
+            const norm = (u) => {
+                if (isNum(u)) return u;
+                if (u && typeof u === 'object') {
+                    if (isNum(u.total_tokens)) return u.total_tokens;
+                    if (isNum(u.input_tokens) && isNum(u.output_tokens)) return u.input_tokens + u.output_tokens;
+                    if (isNum(u.prompt_tokens) && isNum(u.completion_tokens)) return u.prompt_tokens + u.completion_tokens;
                 }
-            } catch (e) {}
+                return null;
+            };
+            // The message the chat currently ends on wins (webchat-harness rule);
+            // otherwise the last message that carries a total.
+            if (cur) {
+                const m = msgs.find((x) => x && x.message_id === cur);
+                const v = m ? norm(m.accumulated_token_usage) : null;
+                if (v !== null) return v;
+            }
+            for (let i = msgs.length - 1; i >= 0; i--) {
+                const v = norm(msgs[i] ? msgs[i].accumulated_token_usage : null);
+                if (v !== null) return v;
+            }
             return null;
         },
 
-        async tick() {
-            const u = await this.fetchUsage();
-            if (!u) return;
-            this.lastUsage = u;
-            const total = (u.prompt_tokens || 0) + (u.completion_tokens || 0);
-            const pct = Math.min(100, Math.round(total / 10000)); // 10k context tier
-            if (this.hudEl) {
-                this.hudEl.textContent = `ctx ${total.toLocaleString()} tok · ${pct}%`;
-                this.hudEl.style.background = pct > 80 ? '#b3261e' : pct > 50 ? '#e8710a' : '#1f883d';
+        // Pure parser (unit-tested): model context limit from either
+        // /api/v0/client/settings?scope=model (data.biz_data.settings.model_configs.value)
+        // or the localStorage copy (__ds_remote_feature_store_model entries).
+        // Uses the default enabled model's min(token_limit, token_limit_with_thinking).
+        parseContextLimit(payload) {
+            const biz = payload && payload.data && payload.data.biz_data;
+            const value = (biz && biz.settings && biz.settings.model_configs && biz.settings.model_configs.value)
+                || (payload && payload.entries && payload.entries.model_configs && payload.entries.model_configs.value);
+            if (!Array.isArray(value)) return null;
+            const isCount = (v) => (typeof v === 'number' && Number.isFinite(v) && v > 0);
+            const model = value.find((c) => c && c.enabled && c.is_default) || value.find((c) => c && c.enabled);
+            const feature = model && model.file_feature;
+            if (!feature) return null;
+            const limits = [feature.token_limit, feature.token_limit_with_thinking].filter(isCount);
+            return limits.length ? Math.min(...limits) : null;
+        },
+
+        storedContextLimit() {
+            try {
+                const raw = localStorage.getItem('__ds_remote_feature_store_model');
+                if (!raw) return null;
+                return this.parseContextLimit(JSON.parse(raw));
+            } catch (e) { return null; }
+        },
+
+        async contextLimit() {
+            if (this.ctxLimit) return this.ctxLimit;
+            this.ctxLimit = this.storedContextLimit();
+            if (!this.ctxLimit) {
+                try {
+                    const token = DeepSeekApi.token();
+                    const data = await apiFetch('/api/v0/client/settings?scope=model', {
+                        accept: 'application/json',
+                        headers: {
+                            ...(token ? { Authorization: `Bearer ${token}` } : {}),
+                            'x-client-platform': 'web'
+                        }
+                    });
+                    this.ctxLimit = this.parseContextLimit(data);
+                } catch (e) {}
             }
+            if (!this.ctxLimit) this.ctxLimit = 65536; // deepseek-chat web tier fallback
+            return this.ctxLimit;
+        },
+
+        async fetchUsage() {
+            try {
+                const id = DeepSeekApi.conversationId();
+                if (!id) return null;
+                const token = DeepSeekApi.token();
+                const data = await apiFetch(`/api/v0/chat/history_messages?chat_session_id=${id}`, {
+                    accept: 'application/json',
+                    headers: {
+                        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+                        'x-client-platform': 'web'
+                    }
+                });
+                return this.parseUsage(data);
+            } catch (e) { return null; }
+        },
+
+        async tick() {
+            if (!this.hudEl) return;
+            const id = DeepSeekApi.conversationId();
+            if (!id) { this.hudEl.textContent = 'DeepSeek ctx — open a chat'; this.hudEl.style.background = '#5f6368'; return; }
+            if (id !== this.lastSessionId) { this.lastSessionId = id; this.lastUsage = null; }
+            const total = await this.fetchUsage();
+            if (total === null) {
+                // keep the last known reading when a fetch hiccups; only a first miss shows n/a
+                if (this.lastUsage === null) {
+                    this.hudEl.textContent = 'DeepSeek ctx n/a';
+                    this.hudEl.style.background = '#5f6368';
+                }
+                return;
+            }
+            this.lastUsage = total;
+            const limit = await this.contextLimit();
+            const pctv = Math.min(100, Math.round((total / limit) * 100));
+            const lim = limit >= 1024 ? `${Math.round(limit / 1024)}k` : `${limit}`;
+            this.hudEl.textContent = `ctx ${total.toLocaleString()} tok · ${pctv}% of ${lim}`;
+            this.hudEl.style.background = pctv > 80 ? '#b3261e' : pctv > 50 ? '#e8710a' : '#1f883d';
         },
 
         start() {
@@ -9525,11 +9787,17 @@ ${artifactsHtml}
             document.body.appendChild(this.hudEl);
             this.tick();
             this.timer = setInterval(() => this.tick(), 60000);
+            this.onVisible = () => { if (!document.hidden) this.tick(); };
+            document.addEventListener('visibilitychange', this.onVisible);
         },
 
         stop() {
             if (this.timer) clearInterval(this.timer);
+            if (this.onVisible) document.removeEventListener('visibilitychange', this.onVisible);
             if (this.hudEl) { this.hudEl.remove(); this.hudEl = null; }
+            this.lastUsage = null;
+            this.lastSessionId = null;
+            this.ctxLimit = null;
         }
     };
 
@@ -9567,7 +9835,8 @@ ${artifactsHtml}
             mergeApiWithDomConversation, ZaiUser,
             // v2.4
             MistralApi, PoeApi, CopilotApi, PplxApi, LMArenaApi, claudeOrgFromCookie, QOL,
-            HuggingChatApi, CharacterAIApi, SakanaApi, StepFunApi, ClaudeQuotaBar, DeepSeekUsage, collectFootnotes
+            HuggingChatApi, CharacterAIApi, SakanaApi, StepFunApi, ClaudeQuotaBar, DeepSeekUsage, collectFootnotes,
+            WideMode
         };
         return; // skip DOM init in test mode
     }

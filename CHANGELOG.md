@@ -2,6 +2,36 @@
 
 All notable changes to PowerLLM are documented here.
 
+## v2.6.4 — 2026-12-22 (usage meters + wide mode repair)
+
+- **Claude quota bar fixed** (was stuck at 0%/100%): claude.ai's `utilization`
+  is already a 0-100 percentage — the old code multiplied it by 100 and clamped,
+  so any real usage read "100%" and idle read "0%", never anything in between.
+  Now parsed directly, with support for both payload shapes (legacy
+  `five_hour`/`seven_day` and the newer `rate_limits[]` array), a 5-hour reset
+  countdown, a readable chip at the top-center of the page, and a refresh when
+  you focus the tab.
+- **DeepSeek token HUD fixed** (was stuck at 0 tok / wrong %): the call now
+  sends the current `chat_session_id` and the `Authorization: Bearer` token from
+  `localStorage.userToken`, reads the real response path
+  (`data.biz_data.chat_messages`), and uses DeepSeek's own server-side token
+  count (`accumulated_token_usage`, a running chat total — the old code expected
+  a `{prompt_tokens, completion_tokens}` object that never existed, so the sum
+  was always 0). The percentage is measured against the model's actual context
+  limit from the model configs (`min(token_limit, token_limit_with_thinking)`,
+  64k fallback) instead of a made-up 10k tier.
+- **Wide mode rebuilt** (was doing barely anything on most sites): the static
+  per-platform selectors are kept, plus a universal runtime scanner that finds
+  every layout container inside `main` whose computed `max-width` is a hard
+  pixel cap and removes the cap — so it works on any site, including ones whose
+  DOM changed after the selectors were written. A debounced MutationObserver
+  and a resize listener keep it applied across SPA navigation and re-renders,
+  and it only ever widens (never shrinks), skipping nav/aside/header/footer,
+  dialogs, fixed/sticky bars, media, and sub-320px or near-full-width caps, so
+  the old "made z.ai narrower" class of bug cannot recur.
+- 43 logic tests added for the new parsers (Claude usage shapes, DeepSeek wire
+  format, context-limit resolution) via the `__POWERLLM_TEST__` Node harness.
+
 ## v2.6.3 — 2026-12-22 (Greasy Fork launch)
 
 - Greasy Fork listing is live and linked as the recommended install source.
