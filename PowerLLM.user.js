@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         PowerLLM — Ultimate AI Chat Exporter
 // @namespace    https://github.com/AmenTheRock
-// @version      2.6.4
+// @version      2.6.5
 // @author       AmenTheRock
 // @license      AGPL-3.0
 // @homepageURL  https://github.com/AmenTheRock/PowerLLM
@@ -322,6 +322,72 @@
         const out = typeof console !== 'undefined' ? console : null;
         if (out && out.log) out.log(`%c[PowerLLM] ${msg}`, `color: ${color}; font-weight: bold;`);
     }
+
+    //================================================================================
+    // TRUSTED TYPES HELPER (v2.6.5) — TT-safe SVG/markup injection
+    //================================================================================
+    // Sites like aistudio.google.com enforce `require-trusted-types-for 'script'`
+    // with a strict `trusted-types` allowlist. Every `el.innerHTML = '<svg…>'`
+    // then throws "This document requires 'TrustedHTML' assignment" (the floating
+    // button icon went blank), and `document.write()` in the PDF print window
+    // fails the same way (an about:blank window inherits the opener's CSP).
+    // Strategy, in order:
+    //   1. Create a permissive policy when the site allows creating one — the
+    //      legacy innerHTML/document.write paths then work as before.
+    //   2. Otherwise parse the markup with DOMParser — NOT covered by Trusted
+    //      Types — and move the parsed nodes over. Pure icon SVGs (like the
+    //      floating button glyph) render directly, no console error.
+    //   3. Plain innerHTML only as a last resort for engines without the API.
+    const TT = {
+        policy: null,
+        init() {
+            try {
+                if (typeof trustedTypes !== 'undefined' && trustedTypes.createPolicy) {
+                    this.policy = trustedTypes.createPolicy('powerllm-html', { createHTML: (s) => s });
+                }
+            } catch (e) { this.policy = null; } // strict allowlist — DOMParser path handles it
+        },
+        // TT-safe `el.innerHTML = markup`. Returns el.
+        setHTML(el, markup) {
+            if (!el || typeof markup !== 'string') return el;
+            if (this.policy) {
+                try { el.innerHTML = this.policy.createHTML(markup); return el; } catch (e) { /* fall through */ }
+            }
+            try {
+                const doc = new DOMParser().parseFromString(markup, 'text/html');
+                el.replaceChildren(...doc.body.childNodes);
+                return el;
+            } catch (e) {
+                try { el.innerHTML = markup; } catch (e2) {}
+                return el;
+            }
+        },
+        // TT-safe `w.document.write(html)` for the PDF print window. Returns
+        // true when the document was successfully filled.
+        writeDocument(w, html) {
+            if (this.policy) {
+                try {
+                    w.document.open();
+                    w.document.write(this.policy.createHTML(html));
+                    w.document.close();
+                    return true;
+                } catch (e) { /* fall through */ }
+            }
+            try {
+                // DOMParser is exempt from Trusted Types: build the whole export
+                // document there, then adopt it into the print window. appendChild
+                // auto-adopts nodes across documents; the doctype must come first.
+                const doc = new DOMParser().parseFromString(html, 'text/html');
+                while (w.document.firstChild) w.document.removeChild(w.document.firstChild);
+                if (doc.doctype) {
+                    w.document.appendChild(w.document.implementation.createDocumentType(doc.doctype.name, doc.doctype.publicId, doc.doctype.systemId));
+                }
+                w.document.appendChild(doc.documentElement);
+                return true;
+            } catch (e) { return false; }
+        }
+    };
+    TT.init();
 
     //================================================================================
     // GENERIC UTILITIES
@@ -1269,9 +1335,22 @@ ${artifactsHtml}
             showToast('Popup blocked — allow popups to use PDF export.', 'error');
             return false;
         }
-        w.document.open();
-        w.document.write(html);
-        w.document.close();
+        // Trusted Types: on enforcing sites (e.g. aistudio.google.com) the
+        // about:blank window inherits the opener's CSP, so a raw
+        // document.write(html) throws "This document requires 'TrustedHTML'
+        // assignment". TT.writeDocument uses a policy when the site allows one,
+        // else adopts a DOMParser-built document (exempt from TT).
+        const wrote = TT.writeDocument(w, html);
+        if (!wrote) {
+            try {
+                w.document.open();
+                w.document.write(html);
+                w.document.close();
+            } catch (e) {
+                showToast(`PDF print window failed: ${e.message}`, 'error');
+                return false;
+            }
+        }
         setTimeout(() => { try { w.print(); } catch (e) { log(`Print failed: ${e.message}`, 'warn'); } }, 400);
         return true;
     }
@@ -4048,7 +4127,7 @@ ${artifactsHtml}
 
         const icon = document.createElement('span');
         icon.className = 'powerllm-fab-icon';
-        icon.innerHTML = FAB_ICON_SVG;
+        TT.setHTML(icon, FAB_ICON_SVG); // TT-safe: AI Studio blocks raw innerHTML SVG
         fab.appendChild(icon);
 
         const badge = document.createElement('span');
@@ -4170,7 +4249,7 @@ ${artifactsHtml}
 
         switch (state) {
             case 'WORKING':
-                downloadIcon.innerHTML = FAB_ICON_SPINNER;
+                TT.setHTML(downloadIcon, FAB_ICON_SPINNER);
                 downloadIcon.style.color = '';
                 downloadIcon.classList.add('spinning');
                 break;
@@ -4187,7 +4266,7 @@ ${artifactsHtml}
                 setTimeout(() => updateButtonState('IDLE'), 3000);
                 break;
             default:
-                downloadIcon.innerHTML = FAB_ICON_SVG;
+                TT.setHTML(downloadIcon, FAB_ICON_SVG);
                 downloadIcon.style.color = '';
                 downloadIcon.classList.remove('spinning');
                 // restore the platform badge if a live extraction count replaced it
@@ -9207,7 +9286,6 @@ ${artifactsHtml}
             if (CONFIG.PROMPT_HISTORY) this.promptHistory();
             if (!CONFIG.ENTER_SEND) this.enterMode();
             if (CONFIG.SOUND_ON_COMPLETE) this.soundOnComplete();
-            this.hideMobileBanners();
             if (CONFIG.CLAUDE_QUOTA_BAR) ClaudeQuotaBar.start();
             if (CONFIG.DEEPSEEK_TOKEN_USAGE) DeepSeekUsage.start();
             log('v2.6 QOL initialized (sound, streaming guard, quota bar, token usage).', 'info');
@@ -9513,13 +9591,13 @@ ${artifactsHtml}
             }, 700);
         },
 
-        // -- 9. Mobile banner hiding (gripe #28: sticky upsell banners) --
-        hideMobileBanners() {
-            if (!/Mobi|Android|iPhone|iPad/i.test(navigator.userAgent)) return;
-            const css = document.createElement('style');
-            css.textContent = '[class*="banner"], [class*="Banner"], [class*="upsell"], [class*="install-app"], [class*="sticky-bar"] { display: none !important; }';
-            document.head.appendChild(css);
-        }
+        // -- 9. Mobile banner hiding — REMOVED in v2.6.5 --
+        // The old rule hid every element whose class merely CONTAINED "banner",
+        // "upsell", "install-app" or "sticky-bar". On mobile UA that nuked real
+        // layout containers — Google AI Studio rendered as a black screen — and
+        // on chat sites a sticky composer matches "sticky-bar". Wildcard class
+        // hiding on foreign DOMs is unfixable-by-design; if nag banners ever
+        // return as a feature they must be per-site, opt-in, exact selectors.
     };
 
     //================================================================================
@@ -9836,7 +9914,9 @@ ${artifactsHtml}
             // v2.4
             MistralApi, PoeApi, CopilotApi, PplxApi, LMArenaApi, claudeOrgFromCookie, QOL,
             HuggingChatApi, CharacterAIApi, SakanaApi, StepFunApi, ClaudeQuotaBar, DeepSeekUsage, collectFootnotes,
-            WideMode
+            WideMode,
+            // v2.6.5
+            TT
         };
         return; // skip DOM init in test mode
     }

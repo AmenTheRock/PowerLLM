@@ -2,6 +2,33 @@
 
 All notable changes to PowerLLM are documented here.
 
+## v2.6.5 — 2026-12-22 (mobile black screen + Trusted Types repair)
+
+- **Mobile black screen fixed (Google AI Studio)**: the mobile-only banner
+  hider matched any element whose class merely *contained* "banner",
+  "upsell", "install-app" or "sticky-bar" — on AI Studio's mobile DOM that
+  hid real layout containers and the page rendered as a black screen (on
+  chat sites a sticky composer can match "sticky-bar" too). The wildcard
+  rule and with it the whole `hideMobileBanners()` feature is removed:
+  wildcard class hiding on foreign DOMs is unfixable by design; if nag
+  banners ever return, they must be per-site, opt-in, exact selectors.
+- **SVG Trusted Types helper added**: sites like aistudio.google.com enforce
+  `require-trusted-types-for 'script'`, so every `innerHTML = '<svg…>'`
+  threw "This document requires 'TrustedHTML' assignment" — the floating
+  button icon rendered blank and logged the blocked error. The new TT
+  helper first tries a permissive policy (when the site allows creating
+  one); otherwise it parses the markup with DOMParser — which is exempt
+  from Trusted Types — and moves the parsed nodes over, so pure icon SVGs
+  (floating button glyph, working spinner) render directly with no
+  console error.
+- **PDF export fixed on Trusted Types sites**: the print window
+  (`about:blank`) inherits the opener's CSP, so the raw `document.write()`
+  behind PDF export failed the same way. The window is now filled through
+  the TT helper: policy-backed write when possible, otherwise adopting a
+  DOMParser-built document (doctype first, then the `<html>` element).
+- 23 logic/DOM tests via the `__POWERLLM_TEST__` Node harness (18 pure
+  parser + TT guard tests, 5 jsdom tests covering the DOMParser branch).
+
 ## v2.6.4 — 2026-12-22 (usage meters + wide mode repair)
 
 - **Claude quota bar fixed** (was stuck at 0%/100%): claude.ai's `utilization`
