@@ -2,6 +2,45 @@
 
 All notable changes to PowerLLM are documented here.
 
+## v2.6.7 — 2026-12-22 (quota cache, full-history HUD, enlarge composer)
+
+- **Claude quota bar keeps its reading on old chats**: opening an old
+  conversation without sending a new message can leave the bar without a
+  fresh usage fetch (org resolution hiccup, 429, unknown payload shape) —
+  it went blank to "n/a". The last known-good reading is now cached in
+  script storage for 6 h — longer than the 5-hour window it describes —
+  and shown with a "cached 5m ago" suffix until a fresh fetch succeeds.
+- **Token HUD no longer "slashed" by Turbo**: the HUD used to count only
+  what was visible — on AI Studio, turns Turbo detaches beyond its cache
+  vanished from the count; everywhere else, hidden turns were dropped by
+  body.innerText. The HUD now reads the filtered turn list directly
+  (querySelectorAll still returns display:none nodes) and adds AI Studio's
+  detached buffer back in, so the number reflects the whole chat, pruned
+  or not.
+- **Enlarge composer ("chatbox") — actually works now**: the old auto-grow
+  injected `textarea { height: auto !important; }` — a stylesheet
+  !important that beats the inline height the same feature then tried to
+  set, so the box never grew; and it only ever looked at `<textarea>`, so
+  contenteditable composers (z.ai, Claude, ChatGPT, Poe, Grok…) never
+  grew at all. Rewritten: growth via inline `height`+`min-height`
+  (min-height beats a site-locked fixed height), contenteditable editing
+  hosts included, cap raised to 70vh, and the composer's three nearest
+  ancestors get their max-height locks removed so a clamped *wrapper*
+  can't hold the box down either. Small fields stay small — the box only
+  ever grows to fit what you're typing. Settings label: "Enlarge composer
+  (auto-grow, tall)".
+- **One init log line**: the console showed two stacked announcements
+  ("v2.6 QOL initialized…" + "v2.5 QOL initialized…") that read like two
+  scripts booting. Now a single versioned line. (The `[O11Y] [DatadogRUM]`
+  line some users saw next to ours is claude.ai's own telemetry, not
+  PowerLLM.) Also: the `exporter_version` stamped into exports was stuck
+  at "2.6.4" — the constant now tracks the real version.
+- 81 checks total: 33 pure parser/estimator/cache tests, 43 jsdom DOM
+  assertions (Turbo cluster/shell/no-detach; Draft Guard save/restore/
+  once/re-arm/sent-discard/contenteditable/age-cap; Token HUD counting
+  Turbo-hidden turns; enlarge-composer grow/cap/shrink/unclamp), 5
+  TT-helper DOM tests.
+
 ## v2.6.6 — 2026-12-22 (token meter, quota n/a, draft guard, global Turbo)
 
 - **Token HUD estimation rewritten (was ~2x low for non-English)**: the old

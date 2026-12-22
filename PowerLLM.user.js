@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         PowerLLM — Ultimate AI Chat Exporter
 // @namespace    https://github.com/AmenTheRock
-// @version      2.6.6
+// @version      2.6.7
 // @author       AmenTheRock
 // @license      AGPL-3.0
 // @homepageURL  https://github.com/AmenTheRock/PowerLLM
@@ -202,7 +202,7 @@
 
     // v2.3: single source of truth for the version reported in exported front
     // matter (was a hardcoded "1.0.0" that drifted from the real script version).
-    const SCRIPT_VERSION = '2.6.4';
+    const SCRIPT_VERSION = '2.6.7';
 
     const DEFAULT_CONFIG = {
         // Format & content
@@ -5159,7 +5159,7 @@ ${artifactsHtml}
             this.checkboxRefs.autoContinueCheck = mkQol('exp-autocontinue', 'Auto-continue generation', 'AUTO_CONTINUE', (v) => { if (v) AutoContinue.start(); else AutoContinue.stop(); });
             this.checkboxRefs.tokenHudCheck = mkQol('exp-tokenhud', 'Token HUD (stats strip)', 'TOKEN_HUD', (v) => { if (v) StatsHUD.start(); else StatsHUD.stop(); });
             // v2.5 QOL pack (deep-research round 3) — reload page to fully apply
-            this.checkboxRefs.inputAutogrowCheck = mkQol('exp-autogrow', 'Input auto-grow', 'INPUT_AUTOGROW');
+            this.checkboxRefs.inputAutogrowCheck = mkQol('exp-autogrow', 'Enlarge composer (auto-grow, tall)', 'INPUT_AUTOGROW');
             this.checkboxRefs.draftGuardCheck = mkQol('exp-draftguard', 'Draft guard (save unsent input)', 'DRAFT_GUARD');
             this.checkboxRefs.scrollGuardCheck = mkQol('exp-scrollguard', 'Scroll guard (no hijack while reading)', 'SCROLL_GUARD');
             this.checkboxRefs.jumpBottomCheck = mkQol('exp-jumpbottom', 'Jump-to-bottom pill + End key', 'JUMP_BOTTOM');
@@ -8035,9 +8035,13 @@ ${artifactsHtml}
 
         current() {
             const info = detectMessageCount ? detectMessageCount() : { count: 0 };
-            // AI Studio uses its own ms-chat-turn Turbo; other platforms use GenericTurbo
+            // AI Studio uses its own ms-chat-turn Turbo; other platforms use GenericTurbo.
+            // v2.6.7: AI Studio Turbo DETACHES turns beyond its cache (el.remove())
+            // — those are real messages the DOM no longer knows about, so add the
+            // detached buffer back in. GenericTurbo only sets display:none, which
+            // querySelectorAll still returns, so no correction is needed there.
             const turns = IS_AISTUDIO && typeof Turbo !== 'undefined' && Turbo.getMessages
-                ? Turbo.getMessages().length
+                ? Turbo.getMessages().length + (Turbo.detachedMessages || []).length
                 : (GenericTurbo.getMessages ? GenericTurbo.getMessages().length : info.count);
             const text = this.collectText();
             return {
@@ -8052,10 +8056,19 @@ ${artifactsHtml}
             // v2.6.6: ride the same filtered turn list Turbo uses (leaf + cluster
             // filters) — the raw selector string also matches sidebar nodes and
             // nested fragments, which inflated chars/words/tokens on most
-            // platforms.
+            // platforms. v2.6.7: hidden (display:none) turns are still matched by
+            // querySelectorAll, so Turbo-pruned history stays counted; only
+            // AI Studio's DETACHED buffer (removed from the DOM) needs an
+            // explicit append. innerText on a non-rendered element degrades to
+            // textContent, so per-turn text survives display:none.
             try {
+                if (IS_AISTUDIO && typeof Turbo !== 'undefined' && Turbo.getMessages) {
+                    const live = Turbo.getMessages().map(el => el.innerText || el.textContent || '').join('\n');
+                    const gone = (Turbo.detachedMessages || []).map(el => el.textContent || '').join('\n');
+                    return gone ? live + '\n' + gone : live;
+                }
                 const turns = (typeof GenericTurbo !== 'undefined' && GenericTurbo.getMessages) ? GenericTurbo.getMessages() : [];
-                if (turns.length) return turns.map(el => el.innerText || '').join('\n');
+                if (turns.length) return turns.map(el => el.innerText || el.textContent || '').join('\n');
                 return String(document.body.innerText || '').slice(0, 400000);
             } catch (e) { return ''; }
         },
@@ -9357,25 +9370,82 @@ ${artifactsHtml}
             if (CONFIG.SOUND_ON_COMPLETE) this.soundOnComplete();
             if (CONFIG.CLAUDE_QUOTA_BAR) ClaudeQuotaBar.start();
             if (CONFIG.DEEPSEEK_TOKEN_USAGE) DeepSeekUsage.start();
-            log('v2.6 QOL initialized (sound, streaming guard, quota bar, token usage).', 'info');
-            log('v2.5 QOL initialized (autogrow, drafts, scroll guard, jump pill, prompt history, plain copy).', 'info');
+            // v2.6.7: one versioned line instead of the stacked v2.5/v2.6
+            // announcements (users read them as two scripts initializing).
+            log(`${SCRIPT_VERSION} QOL initialized (autogrow, drafts, scroll guard, jump pill, prompt history, sound, streaming guard, quota meters).`, 'info');
         },
 
-        // -- 1. Composer auto-grow (gripe #7) --
+        // -- 1. Composer auto-grow ("enlarge chatbox", gripe #7) --
         inputAutoGrow() {
+            // v2.6.7 rewrite. The old version failed twice: (a) its stylesheet
+            // carried `textarea { height: auto !important; }`, and a stylesheet
+            // !important BEATS the inline height the JS then tried to set — the
+            // box never grew; (b) it only looked at <textarea>, so contenteditable
+            // composers (z.ai, Claude, ChatGPT, Poe, Grok…) never grew at all.
+            // New contract: tall cap via CSS !important (that one is meant to
+            // win), actual growth via INLINE height/min-height (which beats any
+            // non-important site rule), contenteditable included, and the
+            // composer's near ancestors get their max-height locks removed so a
+            // clamped WRAPPER can't hold the box down either.
             const style = document.createElement('style');
-            style.textContent = `textarea { height: auto !important; min-height: 52px !important; max-height: 45vh !important; overflow-y: auto !important; }`;
             style.id = 'powerllm-autogrow';
+            style.textContent = `
+textarea, [contenteditable="true"], [contenteditable="plaintext-only"] { max-height: 70vh !important; overflow-y: auto !important; }
+.powerllm-grow-wrap { max-height: none !important; height: auto !important; }`;
             document.head.appendChild(style);
-            const grow = () => {
-                const tas = document.querySelectorAll('textarea');
-                for (const ta of tas) {
-                    ta.style.height = 'auto';
-                    ta.style.height = Math.min(ta.scrollHeight, Math.round(window.innerHeight * 0.45)) + 'px';
+
+            const cap = () => Math.max(160, Math.round(window.innerHeight * 0.7));
+            // TEXTAREA or a contenteditable editing host. isContentEditable is
+            // the reliable signal but missing on some engines (and test DOMs) —
+            // fall back to the attribute, like Draft Guard's isEditable().
+            const editable = (el) => {
+                if (!el) return false;
+                if (el.tagName === 'TEXTAREA') return true;
+                if (el.isContentEditable === true) return true;
+                try {
+                    const a = el.getAttribute('contenteditable');
+                    return a === '' || a === 'true' || a === 'plaintext-only';
+                } catch (e) { return false; }
+            };
+
+            const grow = (el) => {
+                if (!editable(el)) return;
+                const c = cap();
+                if (el.tagName === 'TEXTAREA') {
+                    // reset first so deleting lines SHRINKS the box again;
+                    // scrollHeight is content height regardless of the box.
+                    el.style.height = 'auto';
+                    const h = Math.min(el.scrollHeight, c) + 'px';
+                    el.style.height = h;
+                    el.style.minHeight = h; // beats a site-locked fixed height
+                } else {
+                    el.style.minHeight = '';
+                    el.style.minHeight = Math.min(el.scrollHeight, c) + 'px';
+                }
+                // unclamp the nearest ancestors: sites like z.ai cap the
+                // WRAPPER's height, so a perfectly grown textarea still
+                // renders as a 2-line sliver. min-height on the child expands
+                // auto-height parents; explicitly locked parents need this.
+                let p = el.parentElement, steps = 0;
+                while (p && p !== document.body && steps++ < 3) {
+                    p.classList.add('powerllm-grow-wrap');
+                    p = p.parentElement;
                 }
             };
-            document.addEventListener('input', (e) => { if (e.target && e.target.tagName === 'TEXTAREA') grow(); }, true);
-            setInterval(grow, 1500); // catch programmatic value changes
+
+            document.addEventListener('input', (e) => grow(e.target), true);
+            // catch programmatic value changes and late-mounted composers;
+            // touch only the editable itself here (no ancestor re-marking).
+            setInterval(() => {
+                document.querySelectorAll('textarea, [contenteditable="true"]').forEach(el => {
+                    if (el.tagName === 'TEXTAREA') {
+                        el.style.height = 'auto';
+                        const h = Math.min(el.scrollHeight, cap()) + 'px';
+                        el.style.height = h;
+                        el.style.minHeight = h;
+                    }
+                });
+            }, 1500);
         },
 
         // -- 2. Draft guard (gripe #9: draft loss on chat switch/crash) --
@@ -9801,19 +9871,53 @@ ${artifactsHtml}
             const u = await this.fetchUsage();
             if (!this.textEl) return;
             if (!u) {
-                this.textEl.textContent = 'Claude usage n/a';
-                this.fillEl.style.width = '0%';
-                this.barEl.style.background = '#5f6368';
+                // v2.6.7: old chats with no fresh usage fetch this session (fetch
+                // failed, org unresolvable, or an unknown payload shape) must not
+                // blank the bar to n/a: fall back to the last known-good reading,
+                // kept for 6h — longer than the 5-hour window it describes.
+                const c = this.cacheGet();
+                if (c && Date.now() - c.t < 6 * 60 * 60 * 1000) {
+                    this.render(c.u, `cached ${this.ageStr(c.t)}`);
+                } else {
+                    this.textEl.textContent = 'Claude usage n/a';
+                    this.fillEl.style.width = '0%';
+                    this.barEl.style.background = '#5f6368';
+                }
                 return;
             }
+            this.cacheSet(u);
+            this.render(u);
+        },
+
+        // Pure render (unit-tested via exports): percentages are already 0-100.
+        render(u, suffix) {
             const f = this.pct(u.five ? u.five.pct : 0);
             const w = this.pct(u.seven ? u.seven.pct : 0);
             const fin = (u.five === null) ? '' : this.resetIn(u.five.resets);
             const fTxt = (u.five === null) ? 'n/a' : (f + '%' + (fin ? ' (' + fin + ')' : ''));
             const wTxt = (u.seven === null) ? 'n/a' : (w + '%');
-            this.textEl.textContent = `Claude · 5h ${fTxt} · week ${wTxt}`;
+            this.textEl.textContent = `Claude · 5h ${fTxt} · week ${wTxt}` + (suffix ? ` · ${suffix}` : '');
             this.fillEl.style.width = `${f}%`;
             this.barEl.style.background = (f > 80 || w > 80) ? '#b3261e' : (f > 50 || w > 50) ? '#e8710a' : '#1f883d';
+        },
+
+        ageStr(t) {
+            const mins = Math.max(1, Math.round((Date.now() - t) / 60000));
+            return mins < 60 ? `${mins}m ago` : `${Math.floor(mins / 60)}h${String(mins % 60).padStart(2, '0')} ago`;
+        },
+
+        CACHE_KEY: 'powerllm_claude_usage_v1',
+        cacheGet() {
+            try {
+                const raw = (typeof GM_getValue === 'function') ? GM_getValue(this.CACHE_KEY, null) : null;
+                const j = raw ? JSON.parse(raw) : null;
+                return (j && j.u && j.t && Number.isFinite(j.t)) ? j : null;
+            } catch (e) { return null; }
+        },
+        cacheSet(u) {
+            try {
+                if (typeof GM_setValue === 'function') GM_setValue(this.CACHE_KEY, JSON.stringify({ u, t: Date.now() }));
+            } catch (e) {}
         },
 
         start() {
@@ -10040,7 +10144,7 @@ ${artifactsHtml}
             // v2.4
             MistralApi, PoeApi, CopilotApi, PplxApi, LMArenaApi, claudeOrgFromCookie, QOL,
             HuggingChatApi, CharacterAIApi, SakanaApi, StepFunApi, ClaudeQuotaBar, DeepSeekUsage, collectFootnotes,
-            WideMode,
+            WideMode, StatsHUD,
             // v2.6.5
             TT
         };
