@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         PowerLLM — Ultimate AI Chat Exporter
 // @namespace    https://github.com/AmenTheRock
-// @version      2.6.5
+// @version      2.6.6
 // @author       AmenTheRock
 // @license      AGPL-3.0
 // @homepageURL  https://github.com/AmenTheRock/PowerLLM
@@ -239,6 +239,7 @@
         // UI
         BUTTON_CORNER: 'middle-right',// docked to the right edge, vertically centered (v2.2; drag snaps to 6 points)
         BUTTON_CORNER_MIGRATED: false,// one-time upgrade of the old 'bottom-right' default
+        QOL_DEFAULTS_MIGRATED_V266: false, // one-time v2.6.6 default reset (INPUT_FOCUS off)
         NOTIFY_TOASTS: true,
         HINT_DISMISSED: false,
         // Turbo virtualization (Optimizer UI — v2.2: opt-in on ALL platforms with a turn
@@ -270,7 +271,8 @@
         SCROLL_GUARD: true,            // suppress auto-scroll hijack while scrolled up
         JUMP_BOTTOM: true,             // floating "jump to bottom" pill when scrolled up
         ENTER_SEND: true,              // Enter sends (false => Ctrl+Enter sends, Enter = newline)
-        INPUT_FOCUS: true,             // refocus composer after each response
+        INPUT_FOCUS: false,            // v2.6.6: OFF by default — stealing focus after every
+                                       // response proved too opinionated for a shipped default
         PROMPT_HISTORY: true,          // recall previous prompts in chat (up-arrow in empty composer)
         NICE_SCROLL: true,            // scroll-snap/overlay de-hijack + End key jump
         // ---- v2.6 QOL (deep-research round 4) ----
@@ -298,6 +300,15 @@
                 if (!CONFIG.BUTTON_CORNER_MIGRATED) {
                     if (CONFIG.BUTTON_CORNER === 'bottom-right') CONFIG.BUTTON_CORNER = 'middle-right';
                     CONFIG.BUTTON_CORNER_MIGRATED = true;
+                    saveSettings();
+                }
+                // v2.6.6: "refocus input after response" shipped ON and proved too
+                // aggressive — one-time reset to the new (off) default so it stops
+                // surprising existing users. Re-enabling it once makes the choice
+                // persist like any other setting.
+                if (!CONFIG.QOL_DEFAULTS_MIGRATED_V266) {
+                    CONFIG.INPUT_FOCUS = false;
+                    CONFIG.QOL_DEFAULTS_MIGRATED_V266 = true;
                     saveSettings();
                 }
                 log('Settings loaded from storage.', 'success');
@@ -494,12 +505,30 @@
         });
     }
 
-    // Rough token estimate for the telemetry strip (Lanforia-style heuristic).
+    // Token estimate for the HUD / telemetry strip (Lanforia-style heuristic,
+    // v2.6.6 script-aware). The old `words * 1.3` silently assumed English:
+    // it undercounted everything else by ~2x (e.g. ~880 tokens for a 4.2 KB
+    // Arabic chat that really is ~1900). BPE tokenizers cost roughly the same
+    // per CHARACTER within a script, so count characters by script class:
+    //   CJK (Han/kana/hangul)      ~0.9 tokens/char (many 1-char tokens)
+    //   Arabic                     ~0.45 tokens/char (~2.5 tokens/word)
+    //   Cyrillic and other complex scripts ~0.45 tokens/char
+    //   Latin text, digits, code   ~0.28 tokens/non-whitespace-char (~4/word)
+    // Whitespace is free. Result: English stays accurate, Arabic/CJK/code
+    // land in the right ballpark instead of half or double the truth.
     function estimateTokens(text) {
         if (!text) return 0;
-        const words = String(text).split(/\s+/).filter(Boolean).length;
-        const cjk = (String(text).match(/[\u3400-\u9fff\u3040-\u30ff]/g) || []).length;
-        return Math.round(words * 1.3 + cjk * 1.1);
+        const s = String(text);
+        let cjk = 0, arabic = 0, otherComplex = 0, rest = 0;
+        for (let i = 0; i < s.length; i++) {
+            const c = s.charCodeAt(i);
+            if (c === 0x20 || (c >= 0x09 && c <= 0x0d)) continue;      // whitespace: free
+            if ((c >= 0x3400 && c <= 0x9fff) || (c >= 0x3040 && c <= 0x30ff) || (c >= 0xac00 && c <= 0xd7af)) cjk++;
+            else if ((c >= 0x600 && c <= 0x6ff) || (c >= 0x750 && c <= 0x77f)) arabic++;   // Arabic + supplements
+            else if ((c >= 0x400 && c <= 0x4ff) || (c >= 0x900 && c <= 0x97f) || (c >= 0xe00 && c <= 0xe7f) || (c >= 0x3000 && c <= 0x303f)) otherComplex++; // Cyrillic, Devanagari, Thai, CJK punct
+            else rest++;
+        }
+        return Math.round(cjk * 0.9 + arabic * 0.45 + otherComplex * 0.45 + rest * 0.28);
     }
 
     //================================================================================
@@ -2702,13 +2731,6 @@ ${artifactsHtml}
             userTurn: '[class*="user"], .chat__msg--user',
             modelTurn: '[class*="bot"], [class*="assistant"], .chat__msg--bot',
             textSelector: '.chat__msg-text, [class*="message-content"], .markdown',
-            titleFrom: 'title'
-        },
-        venice: {
-            turnSelector: '[class*="message"], [class*="chat-item"]',
-            userTurn: '[class*="user"], [class*="human"]',
-            modelTurn: '[class*="assistant"], [class*="bot"]',
-            textSelector: '[class*="message-content"], .markdown-body, [class*="bubble"]',
             titleFrom: 'title'
         },
         notrack: {
@@ -5148,8 +5170,13 @@ ${artifactsHtml}
             // v2.6 QOL (deep-research 4)
             this.checkboxRefs.soundCompleteCheck = mkQol('exp-soundcomplete', 'Sound when response completes', 'SOUND_ON_COMPLETE', (v) => { CONFIG.SOUND_ON_COMPLETE = v; saveSettings(); });
             this.checkboxRefs.streamingGuardCheck = mkQol('exp-streamguard', 'Warn before exporting mid-stream', 'STREAMING_GUARD');
-            this.checkboxRefs.claudeQuotaCheck = mkQol('exp-claudequota', 'Claude quota bar (5h/week)', 'CLAUDE_QUOTA_BAR', (v) => { if (v) ClaudeQuotaBar.start(); else ClaudeQuotaBar.stop(); });
-            this.checkboxRefs.dsUsageCheck = mkQol('exp-dsusage', 'DeepSeek real token usage', 'DEEPSEEK_TOKEN_USAGE', (v) => { if (v) DeepSeekUsage.start(); else DeepSeekUsage.stop(); });
+            // v2.6.6: platform-scoped meters only show where they apply
+            if (PLATFORM.id === 'claude') {
+                this.checkboxRefs.claudeQuotaCheck = mkQol('exp-claudequota', 'Claude quota bar (5h/week)', 'CLAUDE_QUOTA_BAR', (v) => { if (v) ClaudeQuotaBar.start(); else ClaudeQuotaBar.stop(); });
+            }
+            if (PLATFORM.id === 'deepseek') {
+                this.checkboxRefs.dsUsageCheck = mkQol('exp-dsusage', 'DeepSeek real token usage', 'DEEPSEEK_TOKEN_USAGE', (v) => { if (v) DeepSeekUsage.start(); else DeepSeekUsage.stop(); });
+            }
 
             // Turbo (v2: all platforms) — moved out of the AI Studio-only block
             const turboCheck = createCheckbox('exp-turbo', 'Turbo (virtualize long chats)', 'TURBO_ENABLED', false);
@@ -5186,6 +5213,7 @@ ${artifactsHtml}
                 GenericTurbo.MAX_VISIBLE = CONFIG.TURBO_MAX_VISIBLE;
                 saveSettings();
                 Turbo.optimizeDOM();
+                GenericTurbo.lastRun = 0; // explicit user action: bypass the 150ms rate limit
                 GenericTurbo.optimizeDOM();
             });
             turboMaxRow.appendChild(turboMaxLabel);
@@ -5702,8 +5730,13 @@ ${artifactsHtml}
             GM_registerMenuCommand('📌 AutoPin: toggle', () => { AutoPin.toggle(); SettingsPanel.refreshIfOpen(); });
             GM_registerMenuCommand('🔔 Sound on complete: toggle', () => { CONFIG.SOUND_ON_COMPLETE = !CONFIG.SOUND_ON_COMPLETE; saveSettings(); showToast(`Sound ${CONFIG.SOUND_ON_COMPLETE ? 'ON' : 'OFF'} — reload page`, 'info'); SettingsPanel.refreshIfOpen(); });
             GM_registerMenuCommand('🚧 Streaming guard: toggle', () => { CONFIG.STREAMING_GUARD = !CONFIG.STREAMING_GUARD; saveSettings(); showToast(`Streaming guard ${CONFIG.STREAMING_GUARD ? 'ON' : 'OFF'}`, 'info'); SettingsPanel.refreshIfOpen(); });
-            GM_registerMenuCommand('📊 Claude quota bar: toggle', () => { CONFIG.CLAUDE_QUOTA_BAR = !CONFIG.CLAUDE_QUOTA_BAR; saveSettings(); if (CONFIG.CLAUDE_QUOTA_BAR) ClaudeQuotaBar.start(); else ClaudeQuotaBar.stop(); SettingsPanel.refreshIfOpen(); });
-            GM_registerMenuCommand('🔢 DeepSeek token usage: toggle', () => { CONFIG.DEEPSEEK_TOKEN_USAGE = !CONFIG.DEEPSEEK_TOKEN_USAGE; saveSettings(); if (CONFIG.DEEPSEEK_TOKEN_USAGE) DeepSeekUsage.start(); else DeepSeekUsage.stop(); SettingsPanel.refreshIfOpen(); });
+            // v2.6.6: platform-scoped menu entries only where they apply
+            if (PLATFORM.id === 'claude') {
+                GM_registerMenuCommand('📊 Claude quota bar: toggle', () => { CONFIG.CLAUDE_QUOTA_BAR = !CONFIG.CLAUDE_QUOTA_BAR; saveSettings(); if (CONFIG.CLAUDE_QUOTA_BAR) ClaudeQuotaBar.start(); else ClaudeQuotaBar.stop(); SettingsPanel.refreshIfOpen(); });
+            }
+            if (PLATFORM.id === 'deepseek') {
+                GM_registerMenuCommand('🔢 DeepSeek token usage: toggle', () => { CONFIG.DEEPSEEK_TOKEN_USAGE = !CONFIG.DEEPSEEK_TOKEN_USAGE; saveSettings(); if (CONFIG.DEEPSEEK_TOKEN_USAGE) DeepSeekUsage.start(); else DeepSeekUsage.stop(); SettingsPanel.refreshIfOpen(); });
+            }
             GM_registerMenuCommand('🎛️ QOL pack: toggle all', () => {
                 const keys = ['INPUT_AUTOGROW','DRAFT_GUARD','SCROLL_GUARD','JUMP_BOTTOM','ENTER_SEND','INPUT_FOCUS','PROMPT_HISTORY','NICE_SCROLL'];
                 const on = keys.every(k => CONFIG[k]);
@@ -7350,30 +7383,47 @@ ${artifactsHtml}
         lastSig: new Map(),       // el -> signature (cheap change detection)
         lastRun: 0,
 
-        // Platform-specific turn selectors; falls back to the generic adapter's.
+        // v2.6.6: Turbo rides the EXPORTER's adapter selectors (userTurn +
+        // modelTurn) — the most battle-tested selector set in this codebase —
+        // instead of a parallel, drifting table (the old one missed platforms
+        // and matched content fragments on others). getMessages() adds the
+        // cluster + leaf filters that clean up the broad fallbacks
+        // ([class*="user"] etc.) the adapters carry for export robustness.
         turnSelector() {
-            const table = {
-                aistudio: 'ms-chat-turn',
-                chatgpt: '[data-testid^="conversation-turn-"]',
-                claude: '[data-testid="user-message"], .font-claude-message, .font-claude',
-                gemini: 'user-query, model-response, .query-content, .model-response-text',
-                grok: '.message-bubble, [data-message-id]',
-                deepseek: '.ds-markdown, .ds-message, [class*="message-item"]',
-                qwen: '[class*="chat-message"]',
-                zai: '[id^="message-"]:not([id$="-start"])', // verified live on chat.z.ai
-                chatglm: '[id^="message-"]:not([id$="-start"]), [class*="message-item"]',
-                kimi: '[class*="chat-item"], [class*="message"]',
-                poe: '[class*="MessageBubble"], [class*="message"]',
-                metaai: '[role="article"], [class*="msg"]',
-                venice: '[class*="message"], [class*="chat-item"]',
-                notrack: '[class*="message"], [class*="chat-item"]',
-                manus: '[class*="message"], [class*="bubble"]',
-                lmarena: '[class*="message"], [class*="turn"]',
-                orbio: '[class*="message"], [class*="bubble"]',
-                genspark: '[class*="message"], [class*="chat"]',
-                storm: '[class*="message"], [class*="chat"]'
-            };
-            return table[PLATFORM.id] || 'ms-chat-turn, [data-testid^="conversation-turn"], [class*="message-item"], [id^="message-"]:not([id$="-start"])';
+            if (IS_AISTUDIO) return 'ms-chat-turn';
+            const a = (typeof getAdapter === 'function') ? getAdapter() : null;
+            const parts = [];
+            if (a && a.userTurn) parts.push(a.userTurn);
+            if (a && a.modelTurn) parts.push(a.modelTurn);
+            if (!parts.length) parts.push('[data-testid^="conversation-turn"]', '[class*="message-item"]');
+            return parts.join(', ');
+        },
+
+        // Broad fallbacks in the adapter selectors also match sidebar
+        // usernames, "no messages yet" placeholders, tooltips. The transcript
+        // lives in ONE DOM subtree: keep only matches under the deepest
+        // ancestor holding >= 60% of all matches (the transcript root) and
+        // drop the strays.
+        clusterFilter(matches) {
+            if (matches.length < 4) return matches;
+            const counts = new Map();
+            for (const el of matches) {
+                let p = el.parentElement;
+                while (p && p !== document.body) {
+                    counts.set(p, (counts.get(p) || 0) + 1);
+                    p = p.parentElement;
+                }
+            }
+            const threshold = Math.max(3, Math.ceil(matches.length * 0.6));
+            const qualifies = (n) => (counts.get(n) || 0) >= threshold;
+            let root = null;
+            for (const [node, c] of counts) {
+                if (!qualifies(node)) continue;
+                if (node.parentElement && qualifies(node.parentElement)) continue; // prefer deeper nodes
+                if (!root || c > counts.get(root)) root = node;
+            }
+            if (!root) return matches;
+            return matches.filter(el => root.contains(el));
         },
 
         getMessages() {
@@ -7381,10 +7431,30 @@ ${artifactsHtml}
                 const all = Array.from(document.querySelectorAll(this.turnSelector()));
                 // v2.2.1: drop "container" matches — an element that itself contains
                 // other matched turns (e.g. a chat dock whose class contains "message").
-                // Pruning/hiding such an element would collapse the whole chat, and it
-                // phantom-duplicates the export. Keeps only leaf-level turn elements.
-                return all.filter(el => !all.some(o => o !== el && el.contains(o)));
+                // Keeps only leaf-level turn elements.
+                const leaves = all.filter(el => !all.some(o => o !== el && el.contains(o)));
+                return this.clusterFilter(leaves);
             } catch (e) { return []; }
+        },
+
+        // The smallest ancestor of a matched leaf that contains no OTHER match:
+        // the per-turn shell (bubble incl. avatar/actions). Hiding the shell
+        // removes the whole turn visually and can never touch a sibling turn.
+        shellFor(el, matches) {
+            if (el.__plShell && el.__plShell.isConnected) return el.__plShell;
+            let node = el, steps = 0;
+            while (node && node !== document.body && steps++ < 12) {
+                const parent = node.parentElement;
+                if (!parent || parent === document.body) break;
+                let spansMultiple = false;
+                for (const m of matches) {
+                    if (m !== node && parent.contains(m)) { spansMultiple = true; break; }
+                }
+                if (spansMultiple) break;
+                node = parent;
+            }
+            try { el.__plShell = node; } catch (e) {}
+            return node;
         },
 
         // ShadowStore: capture normalized content BEFORE detaching (Optimizer UI
@@ -7420,51 +7490,56 @@ ${artifactsHtml}
             const messages = this.getMessages();
             if (messages.length <= this.MAX_VISIBLE) {
                 // Everything visible: reset hidden state, keep shadow store
-                messages.forEach(el => { if (el.style.display === 'none') el.style.display = ''; });
+                messages.forEach(el => {
+                    const shell = el.__plShell || el;
+                    if (shell.style.display === 'none') shell.style.display = '';
+                    if (el.style.display === 'none') el.style.display = '';
+                });
                 this.hiddenMessages = [];
                 return;
             }
 
-            // capture into shadow BEFORE hiding/detaching (export integrity)
+            // capture into shadow BEFORE hiding (export integrity); hide the
+            // per-turn SHELL, not the content leaf — the whole turn (avatar,
+            // actions, text) collapses, and a shell can never contain a
+            // sibling turn by construction.
             const toHide = messages.length - this.MAX_VISIBLE;
             this.hiddenMessages = [];
             messages.forEach((el, index) => {
                 if (index < toHide) {
                     this.captureShadow(el);
-                    if (el.style.display !== 'none') el.style.display = 'none';
-                    this.hiddenMessages.push(el);
-                } else if (el.style.display === 'none') {
-                    el.style.display = '';
+                    const shell = this.shellFor(el, messages);
+                    if (shell.style.display !== 'none') shell.style.display = 'none';
+                    this.hiddenMessages.push(shell);
+                } else {
+                    const shell = el.__plShell || el;
+                    if (shell.style.display === 'none') shell.style.display = '';
+                    if (el.style.display === 'none') el.style.display = '';
                 }
             });
 
-            if (this.hiddenMessages.length > this.MAX_CACHE) {
-                const excess = this.hiddenMessages.length - this.MAX_CACHE;
-                const toPurge = this.hiddenMessages.slice(0, excess);
-                toPurge.forEach(el => {
-                    this.captureShadow(el);
-                    if (!this.containerRef && el.parentNode) this.containerRef = el.parentNode;
-                    el.remove();
-                    this.detachedMessages.push(el);
-                });
-                this.hiddenMessages = this.hiddenMessages.slice(excess);
-            }
+            // v2.6.6: NO detaching on GenericTurbo. el.remove() on React-managed
+            // DOMs breaks the framework's reconciliation (nodes vanish from
+            // under it — errors, duplicated turns, frozen UI), which is what
+            // made Turbo feel "broken" outside AI Studio. display:none already
+            // removes turns from layout/paint; the shadow store captured above
+            // keeps exports complete. AI Studio keeps its own Turbo object
+            // (aistudio branch in bootQOL) which still detaches on the proven
+            // Angular DOM. (Hidden leaves stay matched by getMessages(), so
+            // captureShadow keeps re-verifying them with signature dedup.)
             StatsHUD.update();
             updateTurboRestoreChip();
         },
 
         restoreFullDOM() {
-            const current = this.getMessages();
-            const reference = current.length > 0 ? current[0] : null;
-            const container = reference ? reference.parentNode : this.containerRef;
-            if (this.detachedMessages.length > 0 && container) {
-                this.detachedMessages.forEach(el => {
-                    if (reference) container.insertBefore(el, reference);
-                    else container.appendChild(el);
-                });
-                this.detachedMessages = [];
-            }
-            this.getMessages().forEach(el => { el.style.display = ''; });
+            // v2.6.6: shells (not leaves) are what got hidden — unhide both.
+            this.getMessages().forEach(el => {
+                const shell = el.__plShell || el;
+                if (shell.style.display === 'none') shell.style.display = '';
+                if (el.style.display === 'none') el.style.display = '';
+            });
+            this.hiddenMessages.forEach(shell => { if (shell.isConnected && shell.style.display === 'none') shell.style.display = ''; });
+            this.detachedMessages = []; // v2.6.6 never detaches; legacy safety only
             this.hiddenMessages = [];
             StatsHUD.update();
             updateTurboRestoreChip();
@@ -7478,17 +7553,8 @@ ${artifactsHtml}
             }
             const count = Math.min(this.RESTORE_COUNT, totalAvailable);
             this.MAX_VISIBLE += count;
-            const needed = this.MAX_VISIBLE - this.getMessages().length;
-            if (needed > 0 && this.detachedMessages.length > 0) {
-                const toReattach = this.detachedMessages.splice(-Math.min(needed, this.detachedMessages.length));
-                const reference = this.getMessages()[0];
-                if (reference && reference.parentNode) {
-                    toReattach.forEach(el => reference.parentNode.insertBefore(el, reference));
-                } else if (this.containerRef) {
-                    toReattach.forEach(el => this.containerRef.appendChild(el));
-                }
-            }
-            this.optimizeDOM();
+            this.lastRun = 0;            // explicit user action: bypass the 150ms rate limit
+            this.optimizeDOM(); // re-shows `count` more turns
             showToast(`Restored ${count} message(s).`, 'info');
         },
 
@@ -7983,11 +8049,14 @@ ${artifactsHtml}
         },
 
         collectText() {
+            // v2.6.6: ride the same filtered turn list Turbo uses (leaf + cluster
+            // filters) — the raw selector string also matches sidebar nodes and
+            // nested fragments, which inflated chars/words/tokens on most
+            // platforms.
             try {
-                const sel = GenericTurbo.turnSelector ? GenericTurbo.turnSelector() : 'ms-chat-turn';
-                return Array.from(document.querySelectorAll(sel))
-                    .map(el => el.innerText || '')
-                    .join(' ');
+                const turns = (typeof GenericTurbo !== 'undefined' && GenericTurbo.getMessages) ? GenericTurbo.getMessages() : [];
+                if (turns.length) return turns.map(el => el.innerText || '').join('\n');
+                return String(document.body.innerText || '').slice(0, 400000);
             } catch (e) { return ''; }
         },
 
@@ -9311,62 +9380,67 @@ ${artifactsHtml}
 
         // -- 2. Draft guard (gripe #9: draft loss on chat switch/crash) --
         draftGuard() {
-            // v2.6.2 rewrite. History of the leak:
-            //  v2.5.2 — listened for `input`-empty + Enter; sites clear the
-            //           composer programmatically (no input event) → never cleared.
-            //  v2.6.1 — turn-watcher cleared the draft only when it CAUGHT the
-            //           send live; missed selector drift, hydration races, and
-            //           sends predating the watcher → stale draft resurrected
-            //           on every reload ("sent it ancient turns ago").
-            //  v2.6.2 — defense in depth, four independent layers:
-            //   L1 turn-watcher (primary; hydration-window guarded)
-            //   L2 restore-time transcript check — if the draft text is ALREADY
-            //      in the conversation, it was sent: clear + never restore.
-            //      This catches every send the watcher missed, no selectors needed.
-            //   L3 age cap — drafts older than 14 days expire unconditionally.
-            //   L4 persistent one-shot marker — restore at most once per draft.
+            // v2.6.6 rewrite. The v2.6.2 rules failed three ways, all reported
+            // live: (a) "never restores" — Claude, ChatGPT, Poe and friends use
+            //   contenteditable composers, and every listener only looked at
+            //   TEXTAREA, so nothing was ever saved there; (b) "never restores"
+            //   again — the restore-once marker lived under a per-URL key and
+            //   was never reset when a NEW draft was typed, so after the first
+            //   restore no later draft on that URL could ever come back;
+            // (c) "restores too often" — the sent-check compared raw text
+            //   against innerText, which normalizes whitespace differently, so
+            //   already-sent drafts resurrected on reload. Fixes: composers are
+            //   textarea OR contenteditable; the restore-once flag lives inside
+            //   the draft record {v,t,seen} and re-arms when a different draft
+            //   is saved; the sent-check normalizes whitespace on both sides.
+            // Kept from v2.6.2: L1 turn-watcher, 14-day age cap, in-memory
+            // double guard.
             const DRAFT_MAX_AGE_MS = 14 * 24 * 60 * 60 * 1000; // 14 days
             const key = () => 'powerllm_draft::' + location.pathname;
-            const seenKey = () => 'powerllm_draft_seen::' + location.pathname;
+            const legacySeenKey = () => 'powerllm_draft_seen::' + location.pathname;
             const restoredDrafts = new Set(); // in-memory double guard
+            let lastComposer = null;          // for the unload save
 
-            // -- storage format: JSON {v, t} (v2.6.2) with legacy-migration --
-            const loadDraft = () => {
-                let raw = null;
-                try { raw = localStorage.getItem(key()); } catch (err) {}
-                if (!raw) return null;
+            // storage: {v, t, seen} — seen = already restored once
+            const readRaw = () => {
                 try {
-                    const j = JSON.parse(raw);
-                    if (j && typeof j.v === 'string') {
-                        // L3: ancient drafts expire — never resurrect something
-                        // typed weeks ago
-                        if (!j.t || Date.now() - j.t > DRAFT_MAX_AGE_MS) {
-                            clearDraft(); return null;
-                        }
-                        return { v: j.v, t: j.t };
-                    }
-                } catch (e) {}
-                // legacy plain-text draft (v2.6.1 and earlier): keep, but re-store
-                // with a timestamp so the age cap applies from now on
-                saveDraft(raw);
-                return { v: raw, t: Date.now() };
+                    const j = JSON.parse(localStorage.getItem(key()) || 'null');
+                    return (j && typeof j.v === 'string') ? j : null;
+                } catch (e) { return null; }
             };
-            const saveDraft = (text) => {
-                try { localStorage.setItem(key(), JSON.stringify({ v: text, t: Date.now() })); } catch (err) {}
+            const saveDraft = (text, seen) => {
+                try { localStorage.setItem(key(), JSON.stringify({ v: text, t: Date.now(), seen: !!seen })); } catch (err) {}
             };
             const clearDraft = () => {
                 try { localStorage.removeItem(key()); } catch (err) {}
             };
-            const clearSeen = () => {
-                try { localStorage.removeItem(seenKey()); } catch (err) {}
+            const loadDraft = () => {
+                let raw = null;
+                try { raw = localStorage.getItem(key()); } catch (err) {}
+                if (!raw) return null;
+                const j = readRaw();
+                if (j) {
+                    // 14-day age cap — never resurrect something typed weeks ago
+                    if (!j.t || Date.now() - j.t > DRAFT_MAX_AGE_MS) { clearDraft(); return null; }
+                    return j;
+                }
+                // legacy plain-text draft (v2.6.1 and earlier): keep once, but
+                // re-store with a timestamp so the age cap applies from now on
+                saveDraft(raw, false);
+                return { v: raw, t: Date.now(), seen: false };
             };
+            try { localStorage.removeItem(legacySeenKey()); } catch (err) {} // stale v2.6.2 marker
 
             // L2: has this text already been sent? (it is in the transcript)
+            // textContent, not innerText: innerText EXCLUDES display:none text,
+            // so a turn Turbo virtualized away would dodge this check and a
+            // sent draft would resurrect. We normalize whitespace anyway.
             const transcriptHas = (text) => {
-                const t = (text || '').trim();
+                const norm = (s) => String(s || '').replace(/\s+/g, ' ').trim().toLowerCase();
+                const t = norm(text);
                 if (t.length < 40) return false; // too short to match safely
                 const probe = t.slice(0, 80);
-                try { return (document.body && document.body.innerText || '').includes(probe); }
+                try { return norm(document.body ? document.body.textContent : '').includes(probe); }
                 catch (e) { return false; }
             };
 
@@ -9376,72 +9450,102 @@ ${artifactsHtml}
                 try { return document.querySelectorAll(getAdapter().userTurn).length; }
                 catch (e) { return -1; }
             };
-            const onUserTurnAppeared = () => {
-                const d = loadDraft();
-                if (!d) return;
-                clearDraft();
-                clearSeen();
-                restoredDrafts.clear();
-            };
+            const onUserTurnAppeared = () => { clearDraft(); restoredDrafts.clear(); };
             try {
                 let last = userTurns();
                 const bornAt = Date.now();
                 const HYDRATION_MS = 5000; // early increases = page load, not sends
-                setInterval(() => {
+                const check = () => {
                     const now = userTurns();
-                    if (last >= 0 && now > last) {
-                        if (Date.now() - bornAt > HYDRATION_MS) onUserTurnAppeared();
-                        // during hydration: just re-baseline
-                    }
+                    if (last >= 0 && now > last && Date.now() - bornAt > HYDRATION_MS) onUserTurnAppeared();
                     last = now;
-                }, 800);
-                const mo = new MutationObserver(() => {
-                    const now = userTurns();
-                    if (last >= 0 && now > last) {
-                        if (Date.now() - bornAt > HYDRATION_MS) onUserTurnAppeared();
-                    }
-                    last = now;
-                });
+                };
+                setInterval(check, 800);
+                const mo = new MutationObserver(check);
                 mo.observe(document.body, { childList: true, subtree: true });
             } catch (e) {}
 
-            // typing = save (throttled 600ms), with fresh timestamp each save
+            // composer helpers (textarea AND contenteditable)
+            const isEditable = (el) => {
+                if (typeof el.isContentEditable === 'boolean') return el.isContentEditable; // all real browsers
+                const attr = el.getAttribute ? el.getAttribute('contenteditable') : null;   // engine fallback
+                return attr === '' || attr === 'true' || attr === 'plaintext-only';
+            };
+            const isComposer = (el) => !!el && (el.tagName === 'TEXTAREA' || isEditable(el));
+            const isEmptyComposer = (el) => el.tagName === 'TEXTAREA'
+                ? !String(el.value || '').trim()
+                : !String(el.innerText || el.textContent || '').trim();
+            const textOf = (el) => el.tagName === 'TEXTAREA' ? String(el.value || '') : String(el.innerText || el.textContent || '');
+            const setText = (el, text) => {
+                if (el.tagName === 'TEXTAREA') {
+                    el.value = text;
+                    el.dispatchEvent(new Event('input', { bubbles: true }));
+                    return;
+                }
+                // contenteditable editors (ProseMirror/Quill/React) only commit
+                // text inserted through the editor pipeline — raw textContent +
+                // a synthetic input is invisible to them. execCommand
+                // ('insertText') is the one insertion path every editor honors.
+                el.focus();
+                let ok = false;
+                try { ok = document.execCommand('insertText', false, text); } catch (e) {}
+                if (!ok) {
+                    el.textContent = text;
+                    el.dispatchEvent(new Event('input', { bubbles: true }));
+                }
+            };
+
+            // typing = save (throttled 600ms). Saving DIFFERENT text re-arms the
+            // restore-once flag (a fresh draft); re-saving the same text keeps it.
             let saveTimer = null;
             document.addEventListener('input', (e) => {
-                const ta = e.target;
-                if (ta && ta.tagName === 'TEXTAREA' && ta.value.trim()) {
-                    clearTimeout(saveTimer);
-                    saveTimer = setTimeout(() => saveDraft(ta.value), 600);
-                }
+                const el = e.target;
+                if (!isComposer(el)) return;
+                const text = textOf(el);
+                if (!text.trim()) return;
+                clearTimeout(saveTimer);
+                saveTimer = setTimeout(() => {
+                    const cur = readRaw();
+                    if (!cur || cur.v !== text) saveDraft(text, false);
+                    else saveDraft(text, cur.seen);
+                }, 600);
             }, true);
 
-            // restore — gated by L4 (once per draft), L2 (already sent), L3 (age)
+            // restore — focus into an EMPTY composer. Gates: in-memory once,
+            // persisted once (record.seen), L2 already-sent, L3 age (in loadDraft).
             document.addEventListener('focusin', (e) => {
-                const ta = e.target;
-                if (!(ta && ta.tagName === 'TEXTAREA' && !ta.value)) return;
+                const el = e.target;
+                if (!isComposer(el)) return;
+                lastComposer = el;
+                if (!isEmptyComposer(el)) return;
                 try {
-                    if (localStorage.getItem(seenKey()) === '1') return;
-                    const d = loadDraft(); // null if expired (L3) or absent
+                    const d = loadDraft();
                     if (!d || !d.v.trim()) return;
-                    if (restoredDrafts.has(d.v)) return; // in-memory double guard
-                    if (transcriptHas(d.v)) { // L2: already in the conversation = SENT
+                    if (restoredDrafts.has(d.v)) return;
+                    if (d.seen) return;
+                    if (transcriptHas(d.v)) {
                         clearDraft();
-                        clearSeen();
                         toast('Draft discarded — it was already sent.');
                         return;
                     }
-                    localStorage.setItem(seenKey(), '1');
+                    saveDraft(d.v, true); // mark restored-once, keep text + time
                     restoredDrafts.add(d.v);
-                    ta.value = d.v;
-                    ta.dispatchEvent(new Event('input', { bubbles: true }));
+                    setText(el, d.v);
                     toast('Draft restored (' + d.v.length + ' chars)');
                 } catch (err) {}
             });
 
-            // unload: persist genuinely unsent text with a fresh timestamp
+            // unload: persist genuinely unsent text from the active/last composer
+            const persist = (el) => {
+                const text = textOf(el);
+                if (!text.trim()) return;
+                const cur = readRaw();
+                if (!cur || cur.v !== text) saveDraft(text, false);
+                else saveDraft(text, cur.seen);
+            };
             const onLeave = () => {
-                const ta = document.querySelector('textarea:focus, textarea');
-                if (ta && ta.value.trim()) saveDraft(ta.value);
+                if (isComposer(document.activeElement)) { persist(document.activeElement); return; }
+                if (isComposer(lastComposer)) persist(lastComposer);
             };
             window.addEventListener('beforeunload', onLeave);
             window.addEventListener('pagehide', onLeave);
@@ -9608,9 +9712,15 @@ ${artifactsHtml}
     // so any real usage clamped to "100%" and idle showed "0%" — the bar could
     // literally never display anything in between. claude.ai reports utilization
     // ALREADY as a 0-100 percentage; both reference scripts clamp directly.
-    // Two payload shapes are handled:
-    //   legacy: { five_hour:{utilization,resets_at}, seven_day:{...} }
-    //   newer:  { rate_limits:[{window_duration|type, used_percentage|utilization,
+    // v2.6.6: the usage page now renders from a self-describing limits[] array —
+    // kind:'session' is the 5-hour bar, kind:'weekly_all' the weekly all-models
+    // bar, plus per-model weekly rows carrying scope.model.display_name (skipped
+    // for the compact chip). Plans on the new payload ship ONLY limits[], which
+    // made the v2.6.4 parser (flat/rate_limits only) read "n/a". Three payload
+    // shapes are handled, in order of preference:
+    //   flat:    { five_hour:{utilization,resets_at}, seven_day:{...} }  (float-precise)
+    //   limits[]:{ limits:[{kind|group, percent, resets_at, scope?}] }
+    //   legacy:  { rate_limits:[{window_duration|type, used_percentage|utilization,
     //             resets_at}] }
     const ClaudeQuotaBar = {
         timer: null,
@@ -9621,6 +9731,9 @@ ${artifactsHtml}
         lastTickAt: 0,
 
         // Pure parser (unit-tested): -> { five:{pct,resets}|null, seven:{...}|null } | null
+        // Flat blocks first (float precision), limits[] fills any gaps, legacy
+        // rate_limits[] last. Percentages are already 0-100; weekly overage can
+        // exceed 100 and is clamped at display time.
         parseUsage(data) {
             if (!data || typeof data !== 'object') return null;
             const out = { five: null, seven: null };
@@ -9632,6 +9745,19 @@ ${artifactsHtml}
             if (data.seven_day && typeof data.seven_day === 'object') {
                 const p = num(data.seven_day.utilization ?? data.seven_day.percent);
                 if (p !== null) out.seven = { pct: p, resets: data.seven_day.resets_at || data.seven_day.expires_at || null };
+            }
+            if (Array.isArray(data.limits)) {
+                for (const item of data.limits) {
+                    if (!item || typeof item !== 'object') continue;
+                    const kind = String(item.kind || item.group || '').toLowerCase();
+                    const p = num(item.percent ?? item.utilization);
+                    if (p === null) continue;
+                    const resets = item.resets_at || item.reset_at || null;
+                    if (!out.five && /(session|five.?hour|5h)/.test(kind)) out.five = { pct: p, resets };
+                    else if (!out.seven && /(weekly|seven.?day|week)/.test(kind)) out.seven = { pct: p, resets };
+                    // per-model weekly rows (scope.model.display_name) are skipped
+                    // for the compact chip — the weekly_all row covers the plan bar
+                }
             }
             if (Array.isArray(data.rate_limits)) {
                 for (const item of data.rate_limits) {

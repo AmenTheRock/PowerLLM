@@ -2,6 +2,58 @@
 
 All notable changes to PowerLLM are documented here.
 
+## v2.6.6 — 2026-12-22 (token meter, quota n/a, draft guard, global Turbo)
+
+- **Token HUD estimation rewritten (was ~2x low for non-English)**: the old
+  `words * 1.3` heuristic silently assumed English — a 4.2 KB Arabic chat
+  read "~880 tokens" against a real ~1900. The estimator now counts
+  characters per script class (CJK ~0.9 tok/char, Arabic ~0.45, Cyrillic /
+  Devanagari / Thai ~0.45, Latin/digits/code ~0.28, whitespace free), so
+  English stays accurate and everything else lands in the right ballpark.
+  The HUD's char/word/token source also rides the same filtered turn list
+  Turbo uses — the raw selector string matched sidebar nodes and nested
+  fragments, inflating counts on most platforms.
+- **Claude quota bar n/a fixed**: claude.ai's usage page now renders from a
+  self-describing `limits[]` array (`kind: 'session'` = the 5-hour bar,
+  `kind: 'weekly_all'` = the weekly bar, plus per-model weekly rows with
+  `scope.model.display_name`). Plans on the new payload ship ONLY
+  `limits[]`, which the v2.6.4 parser didn't know — hence "n/a". The parser
+  now handles all three shapes: flat `five_hour`/`seven_day` (preferred,
+  float-precise), `limits[]`, and legacy `rate_limits[]`.
+- **"Refocus input after response" no longer ships enabled**: too
+  opinionated for a default — one-time migration flips it OFF for existing
+  users; re-enable once and the choice persists.
+- **Draft Guard rewritten** (was "too finicky"): (a) composers are now
+  textarea OR contenteditable — Claude/ChatGPT/Poe-style editors never
+  saved at all before; (b) the restore-once flag lives inside the draft
+  record and re-arms whenever a different draft is typed — previously a
+  second draft on the same URL could never be restored; (c) the already-sent
+  check now compares whitespace-normalized text against `textContent`
+  (innerText misses Turbo-hidden turns), so sent drafts stop resurrecting.
+  contenteditable restore inserts through `execCommand('insertText')` so
+  ProseMirror/React editors actually commit the text.
+- **Platform-scoped toggles**: "Claude quota bar" and "DeepSeek real token
+  usage" now appear in the settings panel and the userscript-manager menu
+  only on claude.ai / chat.deepseek.com respectively.
+- **Turbo is now genuinely global**: instead of a parallel, drifting
+  per-platform selector table, Turbo rides the exporter's own adapter
+  selectors (userTurn + modelTurn) — the most battle-tested set in the
+  codebase. A cluster filter keeps only matches inside the transcript
+  subtree (sidebar usernames and placeholders no longer count as "turns"),
+  and hiding targets the per-turn shell (smallest ancestor containing
+  exactly one turn), so a whole bubble collapses instead of loose
+  fragments. Critically, GenericTurbo no longer detaches nodes at all —
+  `el.remove()` on React-managed DOMs breaks reconciliation, which is what
+  made Turbo feel broken outside AI Studio. `display:none` plus the shadow
+  store gives the same win with zero breakage; AI Studio keeps its own
+  proven Turbo. Restore actions now also bypass the 150 ms rate limit so
+  explicit clicks always apply immediately.
+- Fix: duplicate `venice` adapter key (the live-verified selectors were
+  being overwritten by a generic later entry in the same object literal).
+- 59 checks total: 29 pure parser/estimator tests, 25 jsdom DOM assertions
+  (Turbo cluster/shell/no-detach; Draft Guard save/restore/once/re-arm/
+  sent-discard/contenteditable/age-cap), 5 TT-helper DOM tests.
+
 ## v2.6.5 — 2026-12-22 (mobile black screen + Trusted Types repair)
 
 - **Mobile black screen fixed (Google AI Studio)**: the mobile-only banner
