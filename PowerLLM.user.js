@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         PowerLLM — Ultimate AI Chat Exporter
 // @namespace    https://github.com/AmenTheRock
-// @version      2.6.7
+// @version      2.6.8
 // @author       AmenTheRock
 // @license      AGPL-3.0
 // @homepageURL  https://github.com/AmenTheRock/PowerLLM
@@ -202,7 +202,7 @@
 
     // v2.3: single source of truth for the version reported in exported front
     // matter (was a hardcoded "1.0.0" that drifted from the real script version).
-    const SCRIPT_VERSION = '2.6.7';
+    const SCRIPT_VERSION = '2.6.8';
 
     const DEFAULT_CONFIG = {
         // Format & content
@@ -9387,6 +9387,10 @@ ${artifactsHtml}
             // non-important site rule), contenteditable included, and the
             // composer's near ancestors get their max-height locks removed so a
             // clamped WRAPPER can't hold the box down either.
+            // v2.6.8: shrink fix. scrollHeight = max(content, current box), so
+            // the inline min-height set on the previous grow floored the
+            // re-measure after text was deleted — the box grew fine but never
+            // shrank back until reload. Clear BOTH locks before measuring.
             const style = document.createElement('style');
             style.id = 'powerllm-autogrow';
             style.textContent = `
@@ -9408,19 +9412,28 @@ textarea, [contenteditable="true"], [contenteditable="plaintext-only"] { max-hei
                 } catch (e) { return false; }
             };
 
+            const growTextarea = (el) => {
+                // clear BOTH locks FIRST — with the stale min-height still
+                // applied, scrollHeight reports the old box size, not the
+                // (smaller) content, and the textarea can never shrink.
+                el.style.minHeight = '';
+                el.style.height = 'auto';
+                const h = Math.min(el.scrollHeight, cap());
+                if (!(h > 0)) return; // hidden/detached: leave the site's CSS in charge
+                el.style.height = h + 'px';
+                el.style.minHeight = h + 'px'; // re-locks against a site-locked fixed height
+            };
+
             const grow = (el) => {
                 if (!editable(el)) return;
-                const c = cap();
                 if (el.tagName === 'TEXTAREA') {
-                    // reset first so deleting lines SHRINKS the box again;
-                    // scrollHeight is content height regardless of the box.
-                    el.style.height = 'auto';
-                    const h = Math.min(el.scrollHeight, c) + 'px';
-                    el.style.height = h;
-                    el.style.minHeight = h; // beats a site-locked fixed height
+                    growTextarea(el);
                 } else {
+                    // contenteditable editing hosts manage their own height;
+                    // only raise the floor, never force a height.
                     el.style.minHeight = '';
-                    el.style.minHeight = Math.min(el.scrollHeight, c) + 'px';
+                    const h = Math.min(el.scrollHeight, cap());
+                    if (h > 0) el.style.minHeight = h + 'px';
                 }
                 // unclamp the nearest ancestors: sites like z.ai cap the
                 // WRAPPER's height, so a perfectly grown textarea still
@@ -9437,14 +9450,7 @@ textarea, [contenteditable="true"], [contenteditable="plaintext-only"] { max-hei
             // catch programmatic value changes and late-mounted composers;
             // touch only the editable itself here (no ancestor re-marking).
             setInterval(() => {
-                document.querySelectorAll('textarea, [contenteditable="true"]').forEach(el => {
-                    if (el.tagName === 'TEXTAREA') {
-                        el.style.height = 'auto';
-                        const h = Math.min(el.scrollHeight, cap()) + 'px';
-                        el.style.height = h;
-                        el.style.minHeight = h;
-                    }
-                });
+                document.querySelectorAll('textarea').forEach(growTextarea);
             }, 1500);
         },
 

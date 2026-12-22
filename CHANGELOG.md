@@ -2,6 +2,25 @@
 
 All notable changes to PowerLLM are documented here.
 
+## v2.6.8 — 2026-12-22 (enlarged composer shrinks back)
+
+- **Enlarge composer: the box shrinks again after erasing text** (live
+  report: "grows dynamically, but does not shorten itself — keeping it
+  large until page reload"). Root cause: on re-measure the code reset
+  `height` to auto but NOT the inline `min-height` it had set on the
+  previous grow — and a browser computes `scrollHeight` as
+  max(content, current box), so the stale min-height floored the
+  measurement and the box could never get smaller; the 1.5 s catch-up
+  sweeper repeated the same floored measure. Fix: clear BOTH inline locks
+  before every measurement (shared by the input handler and the sweeper),
+  then re-apply. Hidden/detached fields are skipped (scrollHeight 0)
+  instead of being collapsed to 0px.
+- 84 checks total: 33 pure parser/estimator/cache tests, 46 jsdom DOM
+  assertions — the enlarge-composer suite now simulates a real layout
+  engine (scrollHeight = max(content, current box)) so the shrink bug is
+  covered by a test that actually fails against the old code — and 5
+  TT-helper DOM tests.
+
 ## v2.6.7 — 2026-12-22 (quota cache, full-history HUD, enlarge composer)
 
 - **Claude quota bar keeps its reading on old chats**: opening an old
