@@ -2,6 +2,38 @@
 
 All notable changes to PowerLLM are documented here.
 
+## v2.7.1 — 2026-12-23 (follow-ups to the v2.7.0 tree + drag fixes)
+
+- **Branch Explorer: "every message is treated as a branch" fixed.** Two
+  structural causes: (a) some payloads reference a parent by the NESTED
+  message id instead of the node id — those references resolved to nothing
+  and every message became a root; nodes are now indexed under BOTH ids and
+  parent references are canonicalized to whichever space they use. (b) flat
+  data with no parent links at all (DOM-derived / shape-drifted payloads)
+  also rendered one root per message; when NO parent link resolves, the
+  index now synthesizes a single chronological chain instead.
+- **Branch Explorer: "empty elements right after a file upload" removed.**
+  Empty-text nodes (upload stubs, tool placeholders) are dropped from the
+  tree and their children are spliced up to the nearest kept ancestor, so
+  the conversation chain stays connected. The active chain walks through
+  dropped nodes, the count line reflects the pruned tree and reports
+  "N empty skipped", and an all-empty payload is kept rather than rendering
+  an empty pane.
+- **FAB drag no longer exports the chat.** `fab.dragged` was checked by the
+  click handler but nothing ever set it — releasing a drag fell straight
+  through to the export action (live report: "dragging the button to a new
+  place also... exports the chat"). The flag is now set the moment the
+  pointer moves past the 4px threshold and consumed by the click handler.
+- **FAB dragging works on touch.** The mouse-only drag listeners are replaced
+  with pointer events (mouse + touch in one path), the button gets
+  `touch-action: none` so a finger drag moves the button instead of
+  scrolling the page, `pointerdown` is only default-prevented for mouse
+  pointers (canceling it for touch would kill tap-to-export), and an
+  aborted drag (`pointercancel`) snaps the button back to its saved spot.
+- 150 checks total: 33 parser/estimator, 46 v2.6.6 jsdom, 41 v2.7.0, 25 new
+  v2.7.1 assertions (id-space canonicalization, flat-chain synthesis, empty
+  stub splicing, drag-flag click suppression) and 5 TT-helper tests.
+
 ## v2.7.0 — 2026-12-23 (six live reports fixed: chat-switch purge, export scroll, drafts, GPT tree, free-drag button)
 
 - **AI Studio: Turbo no longer leaks every old chat's turns** (live report:

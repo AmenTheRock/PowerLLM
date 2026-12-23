@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         PowerLLM — Ultimate AI Chat Exporter
 // @namespace    https://github.com/AmenTheRock
-// @version      2.7.0
+// @version      2.7.1
 // @author       AmenTheRock
 // @license      AGPL-3.0
 // @homepageURL  https://github.com/AmenTheRock/PowerLLM
@@ -202,7 +202,7 @@
 
     // v2.3: single source of truth for the version reported in exported front
     // matter (was a hardcoded "1.0.0" that drifted from the real script version).
-    const SCRIPT_VERSION = '2.7.0';
+    const SCRIPT_VERSION = '2.7.1';
 
     const DEFAULT_CONFIG = {
         // Format & content
@@ -4267,11 +4267,15 @@ ${artifactsHtml}
         }, 300));
 
         fab.addEventListener('click', (e) => {
-            if (e.button === 0 && !fab.dragged) {
-                hideTooltip();
-                if (isScrolling) abortDOMExtraction();
-                else processAndDownload();
-            }
+            if (e.button !== 0) return;
+            // v2.7.1: a finished DRAG is not a tap. The old handler only
+            // CHECKED the flag but nothing ever set it, so releasing a drag
+            // fell through to here and EXPORTED the chat (live report:
+            // "dragging the button to a new place also... exports the chat").
+            if (fab.dragged) { fab.dragged = false; return; }
+            hideTooltip();
+            if (isScrolling) abortDOMExtraction();
+            else processAndDownload();
         });
 
         fab.addEventListener('contextmenu', (e) => {
@@ -4290,45 +4294,49 @@ ${artifactsHtml}
         });
         fab.addEventListener('mouseleave', () => hideTooltip(fab));
 
-        // Draggable + corner snapping (AI Chat Markdown Exporter style)
+        // v2.7.1: POINTER-based dragging (mouse + touch in one path — the old
+        // mouse-only handlers made mobile dragging impossible: touchmove
+        // scrolled the page, and a touch drag synthesized a click on release).
+        // touch-action:none in the CSS keeps the finger gesture on the button.
         let isDragging = false;
         let startX = 0, startY = 0;
         let moved = false;
 
-        fab.addEventListener('mousedown', (e) => {
+        fab.addEventListener('pointerdown', (e) => {
             if (e.button !== 0) return;
             isDragging = true;
             moved = false;
             startX = e.clientX;
             startY = e.clientY;
             fab.dragged = false;
-            e.preventDefault();
+            try { if (fab.setPointerCapture) fab.setPointerCapture(e.pointerId); } catch (err) {}
+            // mouse only: block text-selection drags. NOT touch — canceling
+            // pointerdown there would kill the synthesized tap-to-export.
+            if (e.pointerType === 'mouse') e.preventDefault();
         });
 
-        document.addEventListener('mousemove', (e) => {
+        const onPointerMove = (e) => {
             if (!isDragging) return;
             const dx = e.clientX - startX;
             const dy = e.clientY - startY;
             if (Math.abs(dx) > 4 || Math.abs(dy) > 4) moved = true;
             if (moved) {
+                fab.dragged = true; // set DURING the drag: the click after release must not export
                 fab.style.transition = 'none';
                 fab.style.right = 'auto';
                 fab.style.bottom = 'auto';
                 fab.style.left = `${Math.max(8, Math.min(window.innerWidth - 48, e.clientX - 18))}px`;
                 fab.style.top = `${Math.max(8, Math.min(window.innerHeight - 48, e.clientY - 18))}px`;
             }
-        });
-
-        document.addEventListener('mouseup', () => {
+        };
+        const onPointerUp = () => {
             if (!isDragging) return;
             isDragging = false;
             if (moved) {
                 // v2.7.0: FREE positioning (live request: "drag it wherever we
-                // want, save that pos"). The old snap-to-6-docks logic is gone —
-                // and its toast referenced an undefined `corner` variable, so
-                // every drag ended in a silent TypeError after positioning.
-                // The button stays exactly where dropped (viewport-clamped)
-                // and the position persists; reset via the userscript menu.
+                // want, save that pos"). The button stays exactly where
+                // dropped (viewport-clamped) and the position persists; reset
+                // via the userscript menu.
                 const rect = fab.getBoundingClientRect();
                 const x = Math.max(8, Math.min(window.innerWidth - rect.width - 8, rect.left));
                 const y = Math.max(8, Math.min(window.innerHeight - rect.height - 8, rect.top));
@@ -4338,7 +4346,19 @@ ${artifactsHtml}
                 fab.style.top = `${y}px`;
                 showToast('Button position saved — reset it via the userscript menu.', 'info');
             }
+        };
+        // capture retargets moves outside the button to the fab; the document
+        // listeners cover browsers where capture is unavailable (double
+        // delivery is idempotent)
+        fab.addEventListener('pointermove', onPointerMove);
+        fab.addEventListener('pointerup', onPointerUp);
+        fab.addEventListener('pointercancel', () => {
+            if (!isDragging) return;
+            isDragging = false;
+            applyButtonPosition(fab); // aborted drag: snap back to the saved spot
         });
+        document.addEventListener('pointermove', onPointerMove);
+        document.addEventListener('pointerup', onPointerUp);
 
         document.body.appendChild(fab);
         downloadButton = fab;
@@ -4489,17 +4509,18 @@ ${artifactsHtml}
                     height: 46px;
                     border-radius: 14px;
                     background: linear-gradient(145deg, #2f86f6 0%, #1a5bc0 55%, #12469e 100%);
-                    border: 1px solid rgba(255,255,255,0.28);
+                    border: 1px solid rgba(255, 255, 255, 0.28);
                     color: #fff;
                     display: flex;
                     align-items: center;
                     justify-content: center;
                     cursor: pointer;
                     z-index: ${Z_INDEX};
-                    box-shadow: 0 6px 18px rgba(18, 73, 168, 0.45), 0 2px 6px rgba(0,0,0,0.35), inset 0 1px 0 rgba(255,255,255,0.25);
+                    box-shadow: 0 6px 18px rgba(18, 73, 168, 0.45), 0 2px 6px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.25);
                     user-select: none;
                     transition: background 0.2s, transform 0.15s, box-shadow 0.2s;
                     font-family: system-ui, sans-serif;
+                    touch-action: none; /* v2.7.1: touch drags move the button, not the page */
                 }
                 #powerllm-fab:hover {
                     background: linear-gradient(145deg, #4a97f8 0%, #2467d2 55%, #1a55b4 100%);
@@ -8422,7 +8443,13 @@ ${artifactsHtml}
             const activePath = new Set(BranchTrees.activeChain(data).map(m => BranchTrees.uuidOf(m)));
             const matches = this.query ? BranchTrees.searchMessages(messages, this.query) : null;
 
-            sub.textContent = `${messages.length} messages · ${BranchTrees.forkCount(index)} forks`;
+            // v2.7.1: count the PRUNED tree (empty stubs skipped), not the raw
+            // message list — index.byUuid also carries id aliases, so use
+            // index.size. Flat data collapsed to a chain still reports the
+            // real message count.
+            const count = (index.size != null) ? index.size : messages.length;
+            const skipped = index.pruned ? ` · ${index.pruned} empty skipped` : '';
+            sub.textContent = `${count} messages · ${BranchTrees.forkCount(index)} forks${skipped}`;
 
             // Simple indented list view (no SVG complexity): one row per message,
             // indented by depth, with branch markers.
@@ -8605,10 +8632,28 @@ ${artifactsHtml}
         },
 
         buildIndex(data) {
-            const byUuid = new Map();
-            const childrenOf = new Map();
             const shape = this.shapeOf(data);
             const messages = this.messagesOf(data);
+            const byUuid = new Map();     // primary uuid AND message-id aliases -> node
+            const parentOf = new Map();   // primary uuid -> canonical parent uuid | null
+            const childrenOf = new Map();
+
+            // v2.7.1: index nodes under BOTH their node id and their nested
+            // message id when they differ. Some payloads reference parents in
+            // the message id space; those references resolved to nothing and
+            // EVERY message became a structural root (live report: "every
+            // message is treated as a branch").
+            for (const m of messages) {
+                const u = this.uuidOf(m);
+                if (!byUuid.has(u)) byUuid.set(u, m);
+                const mid = m.message && m.message.id;
+                if (mid && mid !== u && !byUuid.has(mid)) byUuid.set(mid, m);
+            }
+            const canon = (id) => {
+                const t = id ? byUuid.get(id) : null;
+                return t ? this.uuidOf(t) : (id || null);
+            };
+
             // chatgpt: nodes carry children[] — build reverse links in case
             // parent fields are missing from the payload.
             const childToParent = new Map();
@@ -8619,9 +8664,46 @@ ${artifactsHtml}
                 }
             }
             for (const m of messages) {
-                const u = this.uuidOf(m);
-                byUuid.set(u, m);
-                const p = this.parentIdOf(shape, m, childToParent);
+                parentOf.set(this.uuidOf(m), canon(this.parentIdOf(shape, m, childToParent)));
+            }
+
+            // v2.7.1: flat data — NO parent link resolves to a known message
+            // (DOM-derived or shape-drifted payloads) — used to render every
+            // message as its own root branch. Synthesize ONE linear chain in
+            // chronological order instead.
+            let edges = 0;
+            for (const p of parentOf.values()) if (p && byUuid.has(p)) edges++;
+            if (edges === 0 && messages.length > 1) {
+                const chain = messages.slice().sort((a, b) =>
+                    String(this.metaTimestamp(a)).localeCompare(String(this.metaTimestamp(b))));
+                chain.forEach((m, i) => parentOf.set(this.uuidOf(m), i === 0 ? null : this.uuidOf(chain[i - 1])));
+            }
+
+            // v2.7.1: drop EMPTY messages — file-upload stubs, tool
+            // placeholders with no text (live report: "empty elements right
+            // after a file upload") — splicing their children up to the
+            // nearest kept ancestor so the chain survives. Never drop all.
+            const hasText = (m) => (this.textOf(m) || '').trim() !== '';
+            const keep = messages.filter(hasText);
+            const drop = new Set(messages.filter(m => !hasText(m)).map(m => this.uuidOf(m)));
+            if (keep.length === 0) { keep.push(...messages); drop.clear(); }
+
+            const resolveParent = (u) => {
+                let p = parentOf.get(u) || null;
+                const seen = new Set([u]);
+                while (p && drop.has(p) && !seen.has(p)) { seen.add(p); p = parentOf.get(p) || null; }
+                return (p && !drop.has(p)) ? p : null;
+            };
+            const parentOfKept = new Map();
+            for (const m of keep) parentOfKept.set(this.uuidOf(m), resolveParent(this.uuidOf(m)));
+
+            // prune dropped nodes and their id aliases from the lookup
+            for (const m of messages) {
+                if (!drop.has(this.uuidOf(m))) continue;
+                for (const [k, v] of byUuid) if (v === m) byUuid.delete(k);
+            }
+            for (const m of keep) {
+                const p = parentOfKept.get(this.uuidOf(m));
                 if (p) {
                     if (!childrenOf.has(p)) childrenOf.set(p, []);
                     childrenOf.get(p).push(m);
@@ -8630,20 +8712,15 @@ ${artifactsHtml}
             for (const list of childrenOf.values()) {
                 list.sort((a, b) => String(this.metaTimestamp(a)).localeCompare(String(this.metaTimestamp(b))));
             }
-            // v2.7.0: STRUCTURAL roots. The old code only looked up parent ids
-            // equal to the fixed ROOT_SENTINEL or null. On ChatGPT the first
-            // real message hangs off a message-less root node whose id is not
-            // necessarily that sentinel, so rootsOf() returned [] and the tree
-            // pane rendered EMPTY while the header still counted N messages
-            // (live report: "shows message count but no messages at all or
-            // forks"). A root is now simply: its parent id is null or is not a
-            // known message.
-            const roots = messages.filter(m => {
-                const p = this.parentIdOf(shape, m, childToParent);
+            // v2.7.0: STRUCTURAL roots — a root is any message whose parent id
+            // is null or is not a known message (OpenAI root node ids are not
+            // necessarily the old fixed sentinel).
+            const roots = keep.filter(m => {
+                const p = parentOfKept.get(this.uuidOf(m));
                 return !p || !byUuid.has(p);
             });
             roots.sort((a, b) => String(this.metaTimestamp(a)).localeCompare(String(this.metaTimestamp(b))));
-            return { byUuid, childrenOf, childToParent, roots };
+            return { byUuid, childrenOf, childToParent, parentOf: parentOfKept, roots, size: keep.length, pruned: drop.size };
         },
 
         metaTimestamp(m) {
@@ -8657,12 +8734,12 @@ ${artifactsHtml}
         },
 
         activeChain(data) {
-            const shape = this.shapeOf(data);
-            const messages = this.messagesOf(data);
             const index = this.buildIndex(data);
-            let tipId = null;
-            if (shape === 'claude') tipId = data.current_leaf_message_uuid;
-            else if (shape === 'chatgpt') tipId = data.current_node;
+            let tipId = this.activeChainTipId(data);
+            // v2.7.1: tip may reference either id space; canonicalize it, and
+            // walk index.parentOf — already collapsed through dropped
+            // empty nodes — so the chain stays connected.
+            if (tipId && index.byUuid.has(tipId)) tipId = this.uuidOf(index.byUuid.get(tipId));
             if (tipId && index.byUuid.has(tipId)) {
                 const chain = [];
                 const seen = new Set();
@@ -8670,16 +8747,13 @@ ${artifactsHtml}
                 while (cur && index.byUuid.has(cur) && !seen.has(cur)) {
                     seen.add(cur);
                     chain.unshift(index.byUuid.get(cur));
-                    const m = index.byUuid.get(cur);
-                    // walk up with the same parent accessor as buildIndex
-                    const p = this.parentIdOf(shape, m, index.childToParent);
-                    cur = p || null;
+                    cur = index.parentOf.get(cur) || null;
                 }
                 return chain;
             }
             // heuristic: newest leaf
             let newest = null;
-            for (const m of messages) {
+            for (const m of this.messagesOf(data)) {
                 if (!newest || String(this.metaTimestamp(m)) > String(this.metaTimestamp(newest))) newest = m;
             }
             return newest ? [newest] : [];
@@ -10393,7 +10467,9 @@ textarea, [contenteditable="true"], [contenteditable="plaintext-only"] { max-hei
             // v2.6.5
             TT,
             // v2.7.0
-            applyButtonPosition
+            applyButtonPosition,
+            // v2.7.1
+            createFloatingButton
         };
         return; // skip DOM init in test mode
     }
