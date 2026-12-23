@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         PowerLLM — Ultimate AI Chat Exporter
 // @namespace    https://github.com/AmenTheRock
-// @version      2.6.8
+// @version      2.7.0
 // @author       AmenTheRock
 // @license      AGPL-3.0
 // @homepageURL  https://github.com/AmenTheRock/PowerLLM
@@ -202,7 +202,7 @@
 
     // v2.3: single source of truth for the version reported in exported front
     // matter (was a hardcoded "1.0.0" that drifted from the real script version).
-    const SCRIPT_VERSION = '2.6.8';
+    const SCRIPT_VERSION = '2.7.0';
 
     const DEFAULT_CONFIG = {
         // Format & content
@@ -237,7 +237,8 @@
         EXTRACTION_MODE: 'xhr',       // AI Studio: 'xhr' | 'dom'; v2: 'api' | 'dom' on supported platforms
         GENERIC_PASSES: 2,           // stitched multi-pass DOM capture
         // UI
-        BUTTON_CORNER: 'middle-right',// docked to the right edge, vertically centered (v2.2; drag snaps to 6 points)
+        BUTTON_CORNER: 'middle-right',// docked edge/position (default + reset state)
+        FAB_POS: null,               // v2.7.0: {x, y} free position saved after a drag; null = use BUTTON_CORNER
         BUTTON_CORNER_MIGRATED: false,// one-time upgrade of the old 'bottom-right' default
         QOL_DEFAULTS_MIGRATED_V266: false, // one-time v2.6.6 default reset (INPUT_FOCUS off)
         NOTIFY_TOASTS: true,
@@ -2269,25 +2270,54 @@ ${artifactsHtml}
         }
     }
 
+    // v2.7.0: virtualized feeds (Gemini web) show a loading bar while older
+    // turns are fetched. "Height stable for one round" cannot tell "done"
+    // from "batch in flight", so the old preload broke off early and the
+    // export walked a half-loaded transcript (live report: "tries to scroll
+    // up, gets stopped by google's loading bar, exports a half broken
+    // export" — fixed manually by scrolling to top and WAITING).
+    function visibleLazyLoader() {
+        try {
+            for (const el of document.querySelectorAll('[role="progressbar"], [aria-busy="true"], [class*="loading"], [class*="spinner"]')) {
+                const r = el.getBoundingClientRect();
+                if (r.width > 8 && r.height > 8) return true;
+            }
+        } catch (e) {}
+        return false;
+    }
+
     async function preloadHistory(scroller) {
         log("Preloading history by scrolling to top...");
-        let lastHeight = 0;
         const isWindowScroller = (scroller === document.documentElement || scroller === document.body);
         const getScrollHeight = () => isWindowScroller ? document.documentElement.scrollHeight : scroller.scrollHeight;
-
-        for (let i = 0; i < 5; i++) {
+        const getTop = () => isWindowScroller ? window.scrollY : scroller.scrollTop;
+        const pinTop = () => {
             if (isWindowScroller) { window.scrollTo({ top: 0, behavior: 'instant' }); }
             else { scroller.scrollTo({ top: 0, behavior: 'instant' }); }
+        };
 
+        // Keep pinning to the top until the height is stable for TWO
+        // consecutive rounds AND we are visually at the top AND no lazy-load
+        // indicator is showing. Prepending content pushes us off the top, so
+        // each round re-pins; that is exactly the manual fix users did.
+        let lastHeight = -1;
+        let stableRounds = 0;
+        const ROUNDS = 45; // 45 x 1s worst case for very long lazy histories
+        for (let i = 0; i < ROUNDS; i++) {
+            pinTop();
             await delay(UPWARD_SCROLL_DELAY_MS);
-
-            const newHeight = getScrollHeight();
-            if (newHeight <= lastHeight + MIN_SCROLL_DISTANCE_THRESHOLD) {
-                log(`History preloading stable at height: ${newHeight}px`);
-                break;
+            const h = getScrollHeight();
+            if (h <= lastHeight + MIN_SCROLL_DISTANCE_THRESHOLD) stableRounds++;
+            else stableRounds = 0;
+            lastHeight = h;
+            const loader = visibleLazyLoader();
+            if (loader) stableRounds = 0;
+            if (stableRounds >= 2 && getTop() <= 4 && !loader) {
+                log(`History preloading stable at height: ${h}px`);
+                return;
             }
-            lastHeight = newHeight;
         }
+        log(`History preloading still busy after ${ROUNDS} rounds (${lastHeight}px) — continuing with what loaded.`, 'warn');
     }
 
     async function autoScrollAndCapture() {
@@ -2307,6 +2337,9 @@ ${artifactsHtml}
 
         let reachedEnd = false;
         const scrollIncrement = SCROLL_INCREMENT_INITIAL;
+        // v2.7.0: total budget for lazy-load wait-outs in the walk, so a page
+        // with a permanently visible spinner cannot stall the export forever.
+        let lazyWaitBudget = 20000;
 
         await extractDOMDataIncremental();
         log(`Initial collection: ${collectedDOMData.size} messages`);
@@ -2343,9 +2376,27 @@ ${artifactsHtml}
             const actualScrolledDistance = effectiveScrollTop - currentTop;
 
             if (actualScrolledDistance < MIN_SCROLL_DISTANCE_THRESHOLD && scrollCount > 1) {
-                log("Scroll effectively stopped, assuming end of conversation", 'success');
-                reachedEnd = true;
-                break;
+                // v2.7.0: virtualized feeds pause mid-walk while the next lazy
+                // batch loads (Gemini's loading bar). A visible loader or a
+                // growing height means "wait", not "end of conversation" —
+                // the old code declared the end on the first stall and
+                // produced half-broken exports. Wait it out (bounded), then
+                // retry the same target; only a truly quiet feed ends here.
+                let stalled = true;
+                for (let w = 0; w < 25 && stalled && lazyWaitBudget > 0; w++) {
+                    await delay(200);
+                    lazyWaitBudget -= 200;
+                    if (visibleLazyLoader()) { stalled = false; break; }
+                    const after = isWindowScroller ? document.documentElement.scrollHeight : scroller.scrollHeight;
+                    if (after > scrollHeight + MIN_SCROLL_DISTANCE_THRESHOLD) { stalled = false; break; }
+                }
+                if (stalled) {
+                    log("Scroll effectively stopped, assuming end of conversation", 'success');
+                    reachedEnd = true;
+                    break;
+                }
+                scroller.scrollTop = intendedScrollTarget;
+                await delay(SCROLL_DELAY_MS);
             }
 
             await extractDOMDataIncremental();
@@ -2528,14 +2579,55 @@ ${artifactsHtml}
         hiddenMessages: [],
         detachedMessages: [],
         chatContainerRef: null,
+        _convPath: null,
+        _anchorEl: null,
 
         getMessages() {
             return Array.from(document.querySelectorAll('ms-chat-turn'));
         },
 
+        // v2.7.0: conversation-switch purge. Turbo NEVER dropped state between
+        // chats: detachedMessages from every old chat accumulated forever
+        // (live report: "53 hidden → 453 between 4 chats"), and
+        // restoreFullDOM() re-INJECTED all of them into the current chat's
+        // container — hundreds of off-screen nodes "hooked to the same page",
+        // i.e. the unbearable AI Studio lag. A switch is: URL pathname moved
+        // AND the old first turn element is gone from the DOM (the SPA
+        // re-rendered the transcript). First-send URL transitions keep the
+        // same live DOM, so they never purge.
+        maybePurge() {
+            try {
+                const path = location.pathname;
+                if (this._convPath === null) {
+                    this._convPath = path;
+                    this._anchorEl = document.querySelector('ms-chat-turn');
+                    return;
+                }
+                if (path === this._convPath) return;
+                const first = document.querySelector('ms-chat-turn');
+                const anchorGone = !this._anchorEl || !this._anchorEl.isConnected;
+                if (anchorGone || !first) {
+                    // unhide anything still connected; detached old-chat nodes
+                    // are discarded, NOT re-inserted (they belong to another
+                    // conversation and would corrupt this chat's DOM/export).
+                    this.hiddenMessages.forEach(el => {
+                        if (el.isConnected && el.style.display === 'none') el.style.display = '';
+                    });
+                    this.hiddenMessages = [];
+                    this.detachedMessages = [];
+                    this.MAX_VISIBLE = this.BASE_MAX_VISIBLE;
+                    this.chatContainerRef = null;
+                    log('Turbo: conversation switched — pruned-turn buffers cleared.', 'info');
+                }
+                this._convPath = path;
+                this._anchorEl = first || this._anchorEl;
+            } catch (e) {}
+        },
+
         optimizeDOM() {
             if (!this.enabled || this.suspended || !IS_AISTUDIO) return;
 
+            this.maybePurge();
             const messages = this.getMessages();
 
             if (messages.length <= this.MAX_VISIBLE) {
@@ -3701,7 +3793,7 @@ ${artifactsHtml}
             result = domBuilt;
         } finally {
             GenericTurbo.suspended = false;
-            if (turboWasOn) GenericTurbo.optimizeDOM();
+            if (turboWasOn) GenericTurbo.optimizeDOM(true); // v2.7.0 force: re-prune after the export restore
         }
         return result;
     }
@@ -4130,6 +4222,15 @@ ${artifactsHtml}
     };
 
     function applyButtonPosition(btn) {
+        // v2.7.0: a free position saved after a drag wins; the corner config
+        // is the default and the reset state. Both are clamped to the viewport
+        // so a position saved on a big window stays reachable on a small one.
+        if (CONFIG.FAB_POS && typeof CONFIG.FAB_POS.x === 'number') {
+            const x = Math.max(8, Math.min(window.innerWidth - 58, CONFIG.FAB_POS.x));
+            const y = Math.max(8, Math.min(window.innerHeight - 58, CONFIG.FAB_POS.y));
+            Object.assign(btn.style, { left: `${x}px`, top: `${y}px`, right: '', bottom: '' });
+            return;
+        }
         const corner = CORNERS[CONFIG.BUTTON_CORNER] || CORNERS['bottom-right'];
         Object.assign(btn.style, corner);
     }
@@ -4159,6 +4260,11 @@ ${artifactsHtml}
         fab.appendChild(badge);
 
         applyButtonPosition(fab);
+
+        // v2.7.0: keep a dragged position inside the viewport on window resizes
+        window.addEventListener('resize', debounce(() => {
+            if (CONFIG.FAB_POS) applyButtonPosition(fab);
+        }, 300));
 
         fab.addEventListener('click', (e) => {
             if (e.button === 0 && !fab.dragged) {
@@ -4217,32 +4323,20 @@ ${artifactsHtml}
             if (!isDragging) return;
             isDragging = false;
             if (moved) {
-                // snap to the nearest of the 6 dock points
+                // v2.7.0: FREE positioning (live request: "drag it wherever we
+                // want, save that pos"). The old snap-to-6-docks logic is gone —
+                // and its toast referenced an undefined `corner` variable, so
+                // every drag ended in a silent TypeError after positioning.
+                // The button stays exactly where dropped (viewport-clamped)
+                // and the position persists; reset via the userscript menu.
                 const rect = fab.getBoundingClientRect();
-                const cx = rect.left + rect.width / 2;
-                const cy = rect.top + rect.height / 2;
-                const W = window.innerWidth, H = window.innerHeight;
-                const S = 48; // approx button size incl. shadow
-                const centers = {
-                    'top-left':      [20 + S / 2, 80 + S / 2],
-                    'top-right':     [W - 20 - S / 2, 80 + S / 2],
-                    'middle-left':   [14 + S / 2, H / 2],
-                    'middle-right':  [W - 14 - S / 2, H / 2],
-                    'bottom-left':   [20 + S / 2, H - 80 - S / 2],
-                    'bottom-right':  [W - 20 - S / 2, H - 80 - S / 2]
-                };
-                let nearest = 'middle-right', bestDist = Infinity;
-                for (const name of Object.keys(centers)) {
-                    const dx = cx - centers[name][0];
-                    const dy = cy - centers[name][1];
-                    const d = dx * dx + dy * dy;
-                    if (d < bestDist) { bestDist = d; nearest = name; }
-                }
-                CONFIG.BUTTON_CORNER = nearest;
+                const x = Math.max(8, Math.min(window.innerWidth - rect.width - 8, rect.left));
+                const y = Math.max(8, Math.min(window.innerHeight - rect.height - 8, rect.top));
+                CONFIG.FAB_POS = { x, y };
                 saveSettings();
-                fab.style.left = ''; fab.style.top = ''; fab.style.right = ''; fab.style.bottom = '';
-                applyButtonPosition(fab);
-                showToast(`Button docked: ${corner.replace('-', ' ')}.`, 'info');
+                fab.style.left = `${x}px`;
+                fab.style.top = `${y}px`;
+                showToast('Button position saved — reset it via the userscript menu.', 'info');
             }
         });
 
@@ -5214,7 +5308,7 @@ ${artifactsHtml}
                 saveSettings();
                 Turbo.optimizeDOM();
                 GenericTurbo.lastRun = 0; // explicit user action: bypass the 150ms rate limit
-                GenericTurbo.optimizeDOM();
+                GenericTurbo.optimizeDOM(true); // v2.7.0 force: MAX_VISIBLE changed, the fingerprint would skip
             });
             turboMaxRow.appendChild(turboMaxLabel);
             turboMaxRow.appendChild(turboMaxInput);
@@ -5709,6 +5803,14 @@ ${artifactsHtml}
             GM_registerMenuCommand('👁 Toggle Watch Mode', () => { Watch.toggle(); CONFIG.WATCH_MODE = Watch.enabled; saveSettings(); SettingsPanel.refreshIfOpen(); });
             GM_registerMenuCommand('🗄 Open Vault', () => openVaultDialog());
             GM_registerMenuCommand('🌳 Branch Explorer', () => openBranchExplorer());
+            // v2.7.0: free-positioned button — reset back to the docked default
+            GM_registerMenuCommand('📍 Reset button position', () => {
+                CONFIG.FAB_POS = null;
+                saveSettings();
+                const fab = document.getElementById('powerllm-fab');
+                if (fab) applyButtonPosition(fab);
+                showToast('Button position reset to the docked default.', 'info');
+            });
             GM_registerMenuCommand('⚡ Turbo: toggle DOM pruning', () => {
                 CONFIG.TURBO_ENABLED = !CONFIG.TURBO_ENABLED;
                 saveSettings();
@@ -7382,6 +7484,11 @@ ${artifactsHtml}
         shadow: new Map(),        // el -> normalized turn snapshot (for export integrity)
         lastSig: new Map(),       // el -> signature (cheap change detection)
         lastRun: 0,
+        _convPath: null,          // v2.7.0: conversation identity (purge on switch)
+        _anchorEl: null,
+        _lastCount: -1,           // v2.7.0: transcript fingerprint (skip no-op passes)
+        _lastFirst: null,
+        _lastLast: null,
 
         // v2.6.6: Turbo rides the EXPORTER's adapter selectors (userTurn +
         // modelTurn) — the most battle-tested selector set in this codebase —
@@ -7481,13 +7588,62 @@ ${artifactsHtml}
             return r || 'model';
         },
 
-        optimizeDOM() {
+        // v2.7.0: conversation-switch purge. ShadowStore entries whose element
+        // left the DOM were kept FOREVER and merged into EVERY later export
+        // ("never cleans the shadowstore, even between different chats") —
+        // switching from chat A to B exported A's pruned turns inside B. A
+        // switch is: URL pathname moved AND the old first turn is gone (the
+        // SPA re-rendered the transcript). First-send URL transitions keep the
+        // same live DOM, so they never purge.
+        maybePurge(messages) {
+            try {
+                const path = location.pathname;
+                if (this._convPath === null) {
+                    this._convPath = path;
+                    this._anchorEl = messages[0] || null;
+                    return;
+                }
+                if (path === this._convPath) return;
+                const first = messages[0] || null;
+                const anchorGone = !this._anchorEl || !this._anchorEl.isConnected;
+                if (anchorGone || !first) {
+                    this.hiddenMessages.forEach(shell => {
+                        if (shell.isConnected && shell.style.display === 'none') shell.style.display = '';
+                    });
+                    this.hiddenMessages = [];
+                    this.shadow.clear();   // old-chat snapshots must not leak into this chat's export
+                    this.lastSig.clear();
+                    this.MAX_VISIBLE = this.BASE_MAX_VISIBLE;
+                    this._lastCount = -1; this._lastFirst = null; this._lastLast = null;
+                    log('GenericTurbo: conversation switched — Shadow Store cleared.', 'info');
+                }
+                this._convPath = path;
+                this._anchorEl = first || this._anchorEl;
+            } catch (e) {}
+        },
+
+        optimizeDOM(force) {
             if (!this.enabled || this.suspended) return;
+            if (document.hidden && !force) return;  // background tab: no DOM work
             const now = performance.now();
-            if (now - this.lastRun < 150) return;    // rate-limit DOM passes
+            if (!force && now - this.lastRun < 150) return;    // rate-limit DOM passes
             this.lastRun = now;
 
             const messages = this.getMessages();
+            this.maybePurge(messages);
+
+            // v2.7.0 fingerprint early-out: the observer fires every ~300ms and
+            // every pass used to re-run clusterFilter + shell scans + text sig
+            // reads over ALL turns — on long chats that outweighed the pruning
+            // benefit (live report: "turbo mode didn't help, page started
+            // heavily lagging"). An unchanged transcript boundary (same count,
+            // same first/last elements) has nothing to prune: skip the pass.
+            if (!force && messages.length === this._lastCount && messages[0] === this._lastFirst
+                && messages[messages.length - 1] === this._lastLast) return;
+            this._lastCount = messages.length;
+            this._lastFirst = messages[0] || null;
+            this._lastLast = messages[messages.length - 1] || null;
+
             if (messages.length <= this.MAX_VISIBLE) {
                 // Everything visible: reset hidden state, keep shadow store
                 messages.forEach(el => {
@@ -7554,7 +7710,7 @@ ${artifactsHtml}
             const count = Math.min(this.RESTORE_COUNT, totalAvailable);
             this.MAX_VISIBLE += count;
             this.lastRun = 0;            // explicit user action: bypass the 150ms rate limit
-            this.optimizeDOM(); // re-shows `count` more turns
+            this.optimizeDOM(true);      // v2.7.0 force: MAX_VISIBLE grew, the fingerprint would skip
             showToast(`Restored ${count} message(s).`, 'info');
         },
 
@@ -7594,7 +7750,7 @@ ${artifactsHtml}
                 run();
             });
             this.observer.observe(document.body, { childList: true, subtree: true });
-            setTimeout(() => this.optimizeDOM(), 2000);
+            setTimeout(() => this.optimizeDOM(true), 2000);
             log(`GenericTurbo attached on ${PLATFORM.label} (selector: ${this.turnSelector()}).`, 'info');
         },
 
@@ -8275,9 +8431,14 @@ ${artifactsHtml}
 
             const roots = BranchTrees.rootsOf(data, index);
             const self = this;
-            (function walk(node, depth, chainSet) {
+            // v2.7.0: `visited` guards against cycles in corrupt payloads —
+            // a self-referential parent link used to recurse forever and kill
+            // the whole pane.
+            (function walk(node, depth, visited) {
                 for (const m of node) {
                     const uuid = BranchTrees.uuidOf(m);
+                    if (visited.has(uuid)) continue;
+                    visited.add(uuid);
                     const role = BranchTrees.roleOf(m);
                     const kids = index.childrenOf.get(uuid) || [];
                     const text = BranchTrees.textOf(m);
@@ -8310,9 +8471,9 @@ ${artifactsHtml}
                     list.appendChild(row);
 
                     const kids2 = index.childrenOf.get(uuid) || [];
-                    walk(kids2, depth + 1, chainSet);
+                    walk(kids2, depth + 1, visited);
                 }
-            })(roots, 0, activePath);
+            })(roots, 0, new Set());
 
             treePane.appendChild(list);
             this.renderPreview(previewPane, null);
@@ -8429,29 +8590,60 @@ ${artifactsHtml}
             return [ts ? `⏱ ${ts}` : '', model ? `🏷 ${model}` : ''].filter(Boolean).join(' · ');
         },
 
+        // v2.7.0: parent id resolution shared by buildIndex/activeChain. For
+        // ChatGPT BOTH directions are consulted: the node's own parent link
+        // AND children[] arrays (some payloads drop the parent field).
+        parentIdOf(shape, m, childToParent) {
+            if (shape === 'claude') return m.parent_message_uuid || null;
+            if (shape === 'chatgpt') {
+                return m.parent_id || m.parent
+                    || (m.message && m.message.metadata && m.message.metadata.parent_id)
+                    || (childToParent ? childToParent.get(this.uuidOf(m)) : null)
+                    || null;
+            }
+            return m.parent_id || m.parent || m.parentResponseId || m.parentId || null;
+        },
+
         buildIndex(data) {
             const byUuid = new Map();
             const childrenOf = new Map();
             const shape = this.shapeOf(data);
             const messages = this.messagesOf(data);
-            const parentOf = (m) => {
-                if (shape === 'claude') return m.parent_message_uuid;
-                // chatgpt: parent id lives on the NODE (node.parent / node.parent_id),
-                // message.metadata.parent_id may differ; prefer node links.
-                if (shape === 'chatgpt') return m.parent_id || m.parent || (m.message && m.message.metadata && m.message.metadata.parent_id);
-                return m.parent_id || m.parentResponseId || m.parentId;
-            };
+            // chatgpt: nodes carry children[] — build reverse links in case
+            // parent fields are missing from the payload.
+            const childToParent = new Map();
+            if (shape === 'chatgpt') {
+                for (const m of messages) {
+                    const id = this.uuidOf(m);
+                    for (const c of (m.children || [])) childToParent.set(c, id);
+                }
+            }
             for (const m of messages) {
                 const u = this.uuidOf(m);
                 byUuid.set(u, m);
-                const p = parentOf(m) || ROOT_SENTINEL;
-                if (!childrenOf.has(p)) childrenOf.set(p, []);
-                childrenOf.get(p).push(m);
+                const p = this.parentIdOf(shape, m, childToParent);
+                if (p) {
+                    if (!childrenOf.has(p)) childrenOf.set(p, []);
+                    childrenOf.get(p).push(m);
+                }
             }
             for (const list of childrenOf.values()) {
                 list.sort((a, b) => String(this.metaTimestamp(a)).localeCompare(String(this.metaTimestamp(b))));
             }
-            return { byUuid, childrenOf };
+            // v2.7.0: STRUCTURAL roots. The old code only looked up parent ids
+            // equal to the fixed ROOT_SENTINEL or null. On ChatGPT the first
+            // real message hangs off a message-less root node whose id is not
+            // necessarily that sentinel, so rootsOf() returned [] and the tree
+            // pane rendered EMPTY while the header still counted N messages
+            // (live report: "shows message count but no messages at all or
+            // forks"). A root is now simply: its parent id is null or is not a
+            // known message.
+            const roots = messages.filter(m => {
+                const p = this.parentIdOf(shape, m, childToParent);
+                return !p || !byUuid.has(p);
+            });
+            roots.sort((a, b) => String(this.metaTimestamp(a)).localeCompare(String(this.metaTimestamp(b))));
+            return { byUuid, childrenOf, childToParent, roots };
         },
 
         metaTimestamp(m) {
@@ -8459,6 +8651,8 @@ ${artifactsHtml}
         },
 
         rootsOf(data, index) {
+            if (index && Array.isArray(index.roots)) return index.roots;
+            // legacy index shape (pre-v2.7.0): sentinel/null keys
             return (index.childrenOf.get(ROOT_SENTINEL) || []).concat(index.childrenOf.get(null) || []);
         },
 
@@ -8478,9 +8672,7 @@ ${artifactsHtml}
                     chain.unshift(index.byUuid.get(cur));
                     const m = index.byUuid.get(cur);
                     // walk up with the same parent accessor as buildIndex
-                    const p = (shape === 'claude') ? m.parent_message_uuid
-                        : (shape === 'chatgpt') ? (m.parent_id || m.parent || (m.message && m.message.metadata && m.message.metadata.parent_id))
-                        : (m.parent_id || m.parentResponseId || m.parentId);
+                    const p = this.parentIdOf(shape, m, index.childToParent);
                     cur = p || null;
                 }
                 return chain;
@@ -8496,7 +8688,9 @@ ${artifactsHtml}
         forkCount(index) {
             let n = 0;
             for (const [p, kids] of index.childrenOf) {
-                if (kids.length > 1 && p !== ROOT_SENTINEL && p !== null) n++;
+                // v2.7.0: count only MESSAGE parents — several root-level
+                // children are separate conversations, not a fork.
+                if (kids.length > 1 && index.byUuid.has(p)) n++;
             }
             return n;
         },
@@ -9391,6 +9585,9 @@ ${artifactsHtml}
             // the inline min-height set on the previous grow floored the
             // re-measure after text was deleted — the box grew fine but never
             // shrank back until reload. Clear BOTH locks before measuring.
+            // v2.7.0: the sweeper now re-measures every composer we ever
+            // sized, so a PROGRAMMATIC clear (site wipes the composer after
+            // send — no input event) shrinks the box again within ~1s.
             const style = document.createElement('style');
             style.id = 'powerllm-autogrow';
             style.textContent = `
@@ -9412,6 +9609,7 @@ textarea, [contenteditable="true"], [contenteditable="plaintext-only"] { max-hei
                 } catch (e) { return false; }
             };
 
+            const MARK = 'data-powerllm-grow'; // marks composers we sized (sweeper scope)
             const growTextarea = (el) => {
                 // clear BOTH locks FIRST — with the stale min-height still
                 // applied, scrollHeight reports the old box size, not the
@@ -9422,19 +9620,24 @@ textarea, [contenteditable="true"], [contenteditable="plaintext-only"] { max-hei
                 if (!(h > 0)) return; // hidden/detached: leave the site's CSS in charge
                 el.style.height = h + 'px';
                 el.style.minHeight = h + 'px'; // re-locks against a site-locked fixed height
+                try { el.setAttribute(MARK, '1'); } catch (e) {}
+            };
+
+            // contenteditable editing hosts manage their own height; only
+            // raise/lower the floor, never force a height.
+            const sizeContenteditable = (el) => {
+                el.style.minHeight = '';
+                const h = Math.min(el.scrollHeight, cap());
+                if (h > 0) {
+                    el.style.minHeight = h + 'px';
+                    try { el.setAttribute(MARK, '1'); } catch (e) {}
+                }
             };
 
             const grow = (el) => {
                 if (!editable(el)) return;
-                if (el.tagName === 'TEXTAREA') {
-                    growTextarea(el);
-                } else {
-                    // contenteditable editing hosts manage their own height;
-                    // only raise the floor, never force a height.
-                    el.style.minHeight = '';
-                    const h = Math.min(el.scrollHeight, cap());
-                    if (h > 0) el.style.minHeight = h + 'px';
-                }
+                if (el.tagName === 'TEXTAREA') growTextarea(el);
+                else sizeContenteditable(el);
                 // unclamp the nearest ancestors: sites like z.ai cap the
                 // WRAPPER's height, so a perfectly grown textarea still
                 // renders as a 2-line sliver. min-height on the child expands
@@ -9447,11 +9650,20 @@ textarea, [contenteditable="true"], [contenteditable="plaintext-only"] { max-hei
             };
 
             document.addEventListener('input', (e) => grow(e.target), true);
-            // catch programmatic value changes and late-mounted composers;
-            // touch only the editable itself here (no ancestor re-marking).
+            // v2.7.0: sites clear the composer PROGRAMMATICALLY after send
+            // (Gemini web, z.ai) — no input event fires, so the grown box
+            // stayed large until reload (live report). The sweeper re-measures
+            // every composer we have ever sized (MARK attribute) so the floor
+            // drops again as soon as the content is gone. It only touches
+            // marked elements, so untouched site fields are left alone.
             setInterval(() => {
-                document.querySelectorAll('textarea').forEach(growTextarea);
-            }, 1500);
+                document.querySelectorAll(
+                    `textarea[${MARK}], [contenteditable="true"][${MARK}], [contenteditable="plaintext-only"][${MARK}]`
+                ).forEach(el => {
+                    if (el.tagName === 'TEXTAREA') growTextarea(el);
+                    else sizeContenteditable(el);
+                });
+            }, 900);
         },
 
         // -- 2. Draft guard (gripe #9: draft loss on chat switch/crash) --
@@ -9476,6 +9688,15 @@ textarea, [contenteditable="true"], [contenteditable="plaintext-only"] { max-hei
             const legacySeenKey = () => 'powerllm_draft_seen::' + location.pathname;
             const restoredDrafts = new Set(); // in-memory double guard
             let lastComposer = null;          // for the unload save
+            // v2.7.0: a draft is only "unsent" while its text is still IN the
+            // composer. Gemini web clears the composer programmatically on
+            // send — no input event, and the L1 turn-watcher's selector does
+            // not match Gemini's DOM — so a SENT draft survived for days and
+            // resurrected in the next new chat ("restored from YESTERDAY
+            // despite being sent" report). Rule: once we have seen non-empty
+            // text in the composer this session, an empty composer means the
+            // text was sent or deliberately erased — the stored draft dies.
+            let sawDraftTyped = false;
 
             // storage: {v, t, seen} — seen = already restored once
             const readRaw = () => {
@@ -9526,7 +9747,7 @@ textarea, [contenteditable="true"], [contenteditable="plaintext-only"] { max-hei
                 try { return document.querySelectorAll(getAdapter().userTurn).length; }
                 catch (e) { return -1; }
             };
-            const onUserTurnAppeared = () => { clearDraft(); restoredDrafts.clear(); };
+            const onUserTurnAppeared = () => { clearTimeout(saveTimer); clearDraft(); restoredDrafts.clear(); sawDraftTyped = false; };
             try {
                 let last = userTurns();
                 const bornAt = Date.now();
@@ -9535,6 +9756,15 @@ textarea, [contenteditable="true"], [contenteditable="plaintext-only"] { max-hei
                     const now = userTurns();
                     if (last >= 0 && now > last && Date.now() - bornAt > HYDRATION_MS) onUserTurnAppeared();
                     last = now;
+                    // v2.7.0 empty-composer poll: catches programmatic clears
+                    // (send) that fire no input event. Only a CONNECTED
+                    // composer counts — a detached one is an SPA chat switch,
+                    // not proof the text was sent.
+                    if (sawDraftTyped && lastComposer && lastComposer.isConnected && isEmptyComposer(lastComposer)) {
+                        clearTimeout(saveTimer);
+                        clearDraft();
+                        sawDraftTyped = false;
+                    }
                 };
                 setInterval(check, 800);
                 const mo = new MutationObserver(check);
@@ -9573,12 +9803,20 @@ textarea, [contenteditable="true"], [contenteditable="plaintext-only"] { max-hei
 
             // typing = save (throttled 600ms). Saving DIFFERENT text re-arms the
             // restore-once flag (a fresh draft); re-saving the same text keeps it.
+            // v2.7.0: an input event carrying EMPTY text after non-empty text
+            // means erased (or sent via a site that fires input on clear) —
+            // the stored draft dies immediately instead of resurrecting later.
             let saveTimer = null;
             document.addEventListener('input', (e) => {
                 const el = e.target;
                 if (!isComposer(el)) return;
                 const text = textOf(el);
-                if (!text.trim()) return;
+                if (!text.trim()) {
+                    if (sawDraftTyped) { clearDraft(); sawDraftTyped = false; }
+                    return;
+                }
+                sawDraftTyped = true;
+                lastComposer = el;
                 clearTimeout(saveTimer);
                 saveTimer = setTimeout(() => {
                     const cur = readRaw();
@@ -9607,6 +9845,7 @@ textarea, [contenteditable="true"], [contenteditable="plaintext-only"] { max-hei
                     saveDraft(d.v, true); // mark restored-once, keep text + time
                     restoredDrafts.add(d.v);
                     setText(el, d.v);
+                    sawDraftTyped = true; // counts as typed: a later clear (send) must kill it
                     toast('Draft restored (' + d.v.length + ' chars)');
                 } catch (err) {}
             });
@@ -10152,7 +10391,9 @@ textarea, [contenteditable="true"], [contenteditable="plaintext-only"] { max-hei
             HuggingChatApi, CharacterAIApi, SakanaApi, StepFunApi, ClaudeQuotaBar, DeepSeekUsage, collectFootnotes,
             WideMode, StatsHUD,
             // v2.6.5
-            TT
+            TT,
+            // v2.7.0
+            applyButtonPosition
         };
         return; // skip DOM init in test mode
     }

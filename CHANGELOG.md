@@ -2,6 +2,69 @@
 
 All notable changes to PowerLLM are documented here.
 
+## v2.7.0 — 2026-12-23 (six live reports fixed: chat-switch purge, export scroll, drafts, GPT tree, free-drag button)
+
+- **AI Studio: Turbo no longer leaks every old chat's turns** (live report:
+  "never cleans the shadowstore at all, even between different chats — grew
+  from 53 hidden to 453 between 4 chats — keeping them all hooked to the same
+  page, causing insane lag"). Both Turbo engines now detect a conversation
+  switch (URL pathname moved AND the old first turn element left the DOM;
+  first-send URL transitions keep the same live DOM and never purge) and
+  purge: AI Studio's detached `ms-chat-turn` buffer is discarded —
+  `restoreFullDOM()` used to re-inject ALL old chats' nodes into the current
+  chat's container — and GenericTurbo's ShadowStore is cleared, so chat A's
+  pruned turns can no longer be merged into chat B's export.
+- **Gemini web: exports no longer stall at the lazy-loading bar** (live
+  report: "tries to scroll up and gets stopped by google's loading bar and
+  exports a half broken export — had to manually scroll up, wait, continue").
+  The preload loop now keeps pinning to the top until the height is stable
+  for two consecutive rounds AND we are visually at top AND no progress bar
+  is showing (previously a single "stable" reading during an in-flight batch
+  broke it off after 5 attempts max). The downward walk no longer declares
+  "end of conversation" on the first stalled scroll: a visible loader or a
+  growing height means "wait it out" (bounded by a 20 s lazy-wait budget so
+  a permanently visible spinner cannot stall an export forever).
+- **Turbo performance: the pruning passes themselves stopped lagging long
+  chats** (live report: "turbo mode didn't help, page started heavily
+  lagging"). Each observer-driven pass used to re-run the cluster filter,
+  shell scans and text signature reads over EVERY turn every ~300 ms. Now a
+  transcript fingerprint (count + first/last elements) skips no-op passes
+  entirely, background tabs skip DOM work, and explicit actions (restore,
+  settings change, export resume) force a full pass.
+- **Draft Guard: sent drafts stay sent** (live report: Gemini "draft restored
+  from YESTERDAY despite being sent"). A draft now dies the moment its
+  composer is seen empty after being non-empty: an empty input event clears
+  immediately, and an 800 ms poll catches programmatic clears on send (which
+  fire no input event, and Gemini's DOM never matched the turn-watcher).
+  A detached composer (SPA chat switch) is NOT proof of sending, so drafts
+  survive real chat switches; pending debounce saves are cancelled so a
+  save scheduled before a send cannot resurrect the draft.
+- **Enlarged composer shrinks after send on every site** (Gemini report):
+  sites clear the composer programmatically after send — no input event —
+  so the grown box stayed large until reload. The sweeper now re-measures
+  every composer PowerLLM has ever sized (marked `data-powerllm-grow`), both
+  textareas and contenteditable hosts, roughly every 0.9 s; untouched site
+  fields are never touched.
+- **Branch Explorer fixed on ChatGPT** (live report: "shows message count
+  but no messages at all or forks"). Roots are now derived structurally (a
+  root is any message whose parent id is null or not a known message)
+  instead of expecting the root node to carry the old fixed sentinel UUID —
+  OpenAI root ids are no longer only that sentinel, so `rootsOf()` returned
+  an empty list while the header still counted N messages. Parent links are
+  also derived from `children[]` arrays when the payload omits parent
+  fields, fork counting only counts message-level forks, and the tree walk
+  carries a cycle guard against corrupt payloads.
+- **Floating button: drag it anywhere, it stays there** (feature request).
+  The old drag snapped to one of six dock points (and its toast crashed on
+  an undefined variable after every drag). Now the button stays exactly
+  where dropped, the position is saved and survives reloads, is clamped
+  back into the viewport on window resizes, and "Reset button position" in
+  the userscript (Tampermonkey) menu restores the docked default.
+- 125 checks total: 33 parser/estimator tests, 46 v2.6.6 jsdom assertions,
+  41 new v2.7.0 assertions (structural tree roots, draft death on
+  send/erase, both Turbo purges, composer shrink after programmatic clear,
+  free button positioning) and 5 TT-helper tests.
+
 ## v2.6.8 — 2026-12-22 (enlarged composer shrinks back)
 
 - **Enlarge composer: the box shrinks again after erasing text** (live
