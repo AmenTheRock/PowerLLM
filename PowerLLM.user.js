@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         PowerLLM — Ultimate AI Chat Exporter
 // @namespace    https://github.com/AmenTheRock
-// @version      2.7.1
+// @version      2.7.2
 // @author       AmenTheRock
 // @license      AGPL-3.0
 // @homepageURL  https://github.com/AmenTheRock/PowerLLM
@@ -202,7 +202,7 @@
 
     // v2.3: single source of truth for the version reported in exported front
     // matter (was a hardcoded "1.0.0" that drifted from the real script version).
-    const SCRIPT_VERSION = '2.7.1';
+    const SCRIPT_VERSION = '2.7.2';
 
     const DEFAULT_CONFIG = {
         // Format & content
@@ -239,6 +239,12 @@
         // UI
         BUTTON_CORNER: 'middle-right',// docked edge/position (default + reset state)
         FAB_POS: null,               // v2.7.0: {x, y} free position saved after a drag; null = use BUTTON_CORNER
+        FAB_POS_SITES: {},           // v2.7.2: per-site positions {hostname: {x, y}} — the same {x, y}
+                                      // lands differently on every site (layout + zoom + viewport), so a
+                                      // drag now saves under the current hostname; the old global FAB_POS
+                                      // stays as each site's fallback until that site gets its own drag
+        FAB_POS_LINKED: false,       // v2.7.2: true = one shared position for all sites ("link all")
+        MASCOT_MODE: false,          // v2.7.2: Agetha mascot face replaces the download arrow (menu toggle)
         BUTTON_CORNER_MIGRATED: false,// one-time upgrade of the old 'bottom-right' default
         QOL_DEFAULTS_MIGRATED_V266: false, // one-time v2.6.6 default reset (INPUT_FOCUS off)
         NOTIFY_TOASTS: true,
@@ -297,6 +303,10 @@
                 if (!Array.isArray(CONFIG.RANGE_IDS)) CONFIG.RANGE_IDS = [];
                 CONFIG.RANGE_IDS = [...new Set(CONFIG.RANGE_IDS.map(Number).filter(n => Number.isFinite(n) && n >= 1))].sort((a, b) => a - b);
                 if (CONFIG.RANGE_MODE === 'specific' && CONFIG.RANGE_IDS.length === 0) CONFIG.RANGE_MODE = 'all';
+                // v2.7.2: per-site FAB positions — tolerate old saves without the map
+                if (!CONFIG.FAB_POS_SITES || typeof CONFIG.FAB_POS_SITES !== 'object' || Array.isArray(CONFIG.FAB_POS_SITES)) {
+                    CONFIG.FAB_POS_SITES = {};
+                }
                 // v2.2: migrate the old default corner (bottom-right) to the right-edge dock once.
                 if (!CONFIG.BUTTON_CORNER_MIGRATED) {
                     if (CONFIG.BUTTON_CORNER === 'bottom-right') CONFIG.BUTTON_CORNER = 'middle-right';
@@ -1591,6 +1601,26 @@ ${artifactsHtml}
         return defs;
     }
 
+    // v2.7.2: math must survive as math — not become a code fence and not
+    // turn into KaTeX/MathJax markup soup. Math blocks are recognized by
+    // renderer artifacts (KaTeX spans, MathJax containers, MathML) or by
+    // math-y code fences (language-math / -latex / -tex, $$…$$, \(…\)).
+    function mathTextOf(node) {
+        if (!node.querySelector) return (node.textContent || '');
+        // KaTeX ships a screen-reader MathML copy; MathJax an assistive one —
+        // both are the clean source, unlike the visual glyph soup.
+        const ann = node.querySelector('.katex-mathml annotation, mjx-assistive-mml, script[type="math/tex"], script[type="math/tex; mode=display"]');
+        return (ann ? ann.textContent : node.textContent) || '';
+    }
+    function looksLikeMathNode(node) {
+        if (!node.querySelector) return false;
+        if (node.querySelector('.katex, mjx-container, .MathJax, math')) return true;
+        const cls = ((node.querySelector('code') && node.querySelector('code').className) || node.className || '');
+        if (/(?:^|\s)(?:language-)?(?:math|latex|tex|katex)(?:\s|$)/i.test(cls)) return true;
+        const t = (node.textContent || '').trim();
+        return /^\$\$[\s\S]*\$\$$/.test(t) || /^\\[[(]/.test(t);
+    }
+
     function htmlToMarkdown(node) {
         if (!node) return '';
         if (node.nodeType === 3) return node.nodeValue;
@@ -1602,6 +1632,20 @@ ${artifactsHtml}
             const lang = node.getAttribute('data-test-language') || '';
             const code = node.querySelector('pre code')?.textContent || '';
             return '\n\n```' + lang + '\n' + code + '\n```\n\n';
+        }
+        // v2.7.2: rendered math → LaTeX text, before the generic child walk
+        // would concatenate every internal glyph span.
+        if (node.classList && (node.classList.contains('katex') || node.classList.contains('katex-display'))) {
+            const t = mathTextOf(node).trim();
+            if (!t) return '';
+            return node.classList.contains('katex-display') ? '\n\n$$' + t + '$$\n\n' : '$' + t + '$';
+        }
+        if (tagName === 'mjx-container' || tagName === 'math') {
+            const t = mathTextOf(node).trim();
+            if (!t) return '';
+            // mjx-container uses display="true", MathML <math display="block">
+            const display = node.hasAttribute && node.hasAttribute('display');
+            return display ? '\n\n$$' + t + '$$\n\n' : '$' + t + '$';
         }
 
         let childrenMarkdown = '';
@@ -1630,6 +1674,21 @@ ${artifactsHtml}
             case 'h3': return '\n\n### ' + childrenMarkdown.trim() + '\n\n';
             case 'h4': case 'h5': case 'h6': return '\n\n#### ' + childrenMarkdown.trim() + '\n\n';
             case 'br': return '\n';
+            // v2.7.2: real code gets fenced (generic exports previously
+            // flattened code blocks into plain paragraphs); math-y pre stays
+            // math ($$…$$) — live report: LaTeX was being recognized as code.
+            case 'pre': {
+                if (looksLikeMathNode(node)) {
+                    let t = (node.textContent || '').trim();
+                    t = t.replace(/^\$\$?/, '').replace(/\$\$$/, '').trim();
+                    return '\n\n$$\n' + t + '\n$$\n\n';
+                }
+                const codeEl = node.querySelector('code');
+                const langMatch = codeEl && codeEl.className ? codeEl.className.match(/language-([\w-]+)/) : null;
+                const lang = langMatch ? langMatch[1] : '';
+                return '\n\n```' + lang + '\n' + (node.textContent || '').replace(/\n+$/, '') + '\n```\n\n';
+            }
+            case 'code': return '`' + childrenMarkdown + '`';
             // v2.6 fidelity upgrades (inkpour exporter techniques):
             case 'kbd': return '`' + childrenMarkdown + '`';
             case 'abbr': {
@@ -4221,13 +4280,49 @@ ${artifactsHtml}
         'bottom-right':  { right: '20px', bottom: '80px', left: '', top: '' }
     };
 
+    // v2.7.2: per-site positions. The same {x, y} lands differently on every
+    // site (layout, zoom, viewport size), so a drag saves under the current
+    // hostname; the pre-v2.7.2 global FAB_POS stays as each site's fallback
+    // until that site gets its own drag. "Link all" (userscript menu) reverts
+    // to one shared position for every site.
+    function fabSiteKey() {
+        return location.hostname.replace(/^www\./, '');
+    }
+    function getFabPos() {
+        if (CONFIG.FAB_POS_LINKED) return CONFIG.FAB_POS;
+        return CONFIG.FAB_POS_SITES[fabSiteKey()] || CONFIG.FAB_POS;
+    }
+    function saveFabPos(x, y) {
+        if (CONFIG.FAB_POS_LINKED) CONFIG.FAB_POS = { x, y };
+        else CONFIG.FAB_POS_SITES[fabSiteKey()] = { x, y };
+        saveSettings();
+    }
+    function toggleFabPosLink() {
+        const fab = document.getElementById('powerllm-fab');
+        // seed the destination slot with the on-screen spot so the button never jumps
+        let cur = fab && fab.style.left !== '' && fab.style.top !== ''
+            ? { x: parseFloat(fab.style.left), y: parseFloat(fab.style.top) }
+            : getFabPos();
+        CONFIG.FAB_POS_LINKED = !CONFIG.FAB_POS_LINKED;
+        if (cur && Number.isFinite(cur.x) && Number.isFinite(cur.y)) {
+            if (CONFIG.FAB_POS_LINKED) CONFIG.FAB_POS = { x: cur.x, y: cur.y };
+            else CONFIG.FAB_POS_SITES[fabSiteKey()] = { x: cur.x, y: cur.y };
+        }
+        saveSettings();
+        if (fab) applyButtonPosition(fab);
+        showToast(CONFIG.FAB_POS_LINKED
+            ? 'FAB position: linked — one spot for every site.'
+            : `FAB position: per-site — other sites keep their own.`, 'info');
+    }
+
     function applyButtonPosition(btn) {
         // v2.7.0: a free position saved after a drag wins; the corner config
         // is the default and the reset state. Both are clamped to the viewport
         // so a position saved on a big window stays reachable on a small one.
-        if (CONFIG.FAB_POS && typeof CONFIG.FAB_POS.x === 'number') {
-            const x = Math.max(8, Math.min(window.innerWidth - 58, CONFIG.FAB_POS.x));
-            const y = Math.max(8, Math.min(window.innerHeight - 58, CONFIG.FAB_POS.y));
+        const pos = getFabPos();
+        if (pos && typeof pos.x === 'number') {
+            const x = Math.max(8, Math.min(window.innerWidth - 58, pos.x));
+            const y = Math.max(8, Math.min(window.innerHeight - 58, pos.y));
             Object.assign(btn.style, { left: `${x}px`, top: `${y}px`, right: '', bottom: '' });
             return;
         }
@@ -4240,6 +4335,12 @@ ${artifactsHtml}
     const FAB_ICON_SVG = '<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M12 4.5v10.5m0 0-4.2-4.2M12 15l4.2-4.2" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M5.5 19.5h13" stroke="#a9c9ff" stroke-width="2.2" stroke-linecap="round"/></svg>';
     const FAB_ICON_SPINNER = '<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><circle cx="12" cy="12" r="8.5" stroke="rgba(255,255,255,0.25)" stroke-width="2.4"/><path d="M12 3.5a8.5 8.5 0 0 1 8.5 8.5" stroke="#fbbc04" stroke-width="2.4" stroke-linecap="round"/></svg>';
 
+    // v2.7.2: Mascot Mode (userscript menu) — Agetha's own badge replaces the
+    // dock tile's face. Inline copy of assets/mascot.svg (ids namespaced
+    // powerllm-mascot-* so nothing on the host page can collide).
+    const FAB_ICON_MASCOT = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="PowerLLM Agetha Mascot Logo"><defs><linearGradient id="powerllm-mascot-bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0b1b3d"/><stop offset="1" stop-color="#1249a8"/></linearGradient><clipPath id="powerllm-mascot-clip"><rect x="1" y="1" width="62" height="62" rx="14.5"/></clipPath></defs><rect x="1" y="1" width="62" height="62" rx="14.5" fill="url(#powerllm-mascot-bg)"/><g clip-path="url(#powerllm-mascot-clip)"><path d="M0 16 L64 16 L64 64 L0 64 Z" fill="#09295c"/><path d="M8 64 L7 43 Q6 23 12 14 L52 14 Q58 23 57 43 L56 64 Z" fill="#dcf0ff"/><path d="M0 21 L9 19 L7 34 L2 42 L0 40 Z" fill="#009be6"/><path d="M55 19 L64 17 L64 42 L58 38 L57 30 Z" fill="#009be6"/><path d="M0 0 L22 0 L18 22 L9 25 L0 24 Z" fill="#2f86f6"/><path d="M0 13 L14 20 M8 18 L4 24" stroke="#092e6e" stroke-width="0.9" stroke-linecap="round"/><path d="M19 0 L64 0 L64 21 L57 28 L53 21 L46 30 L40 22 L33 33 L26 22 L18 28 L14 21 Z" fill="#00ccff"/><path d="M19 9 L57 14 M39 0 L35 23" stroke="#06528f" stroke-width="0.9" stroke-linecap="round"/><path d="M55 5 L64 0 L64 16 L57 14 Z" fill="#8efbff"/><g transform="translate(38.5, 10.5) rotate(10)"><path d="M-2.2 4 h14.9" stroke="#ffffff" stroke-width="1.3" stroke-linecap="round"/><rect x="0" y="0" width="10.5" height="8" rx="2" fill="#081633" stroke="#ffffff" stroke-width="0.95"/><path d="M5.25 1.5 v3.1 M3.6 3.2 L5.25 4.8 L6.9 3.2" stroke="#00f5e0" stroke-width="1.05" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="M2.6 6.2 h5.3" stroke="#a9c9ff" stroke-width="0.95" stroke-linecap="round"/></g><g transform="translate(15.5, 34.5) rotate(20)"><path d="M-6.4 0 L6.4 0 C6.4 8.2, -6.4 8.2, -6.4 0 Z" fill="#00f5e0" stroke="#08204a" stroke-width="1.45" stroke-linejoin="round"/></g><g transform="translate(48.5, 34.5) rotate(-20)"><path d="M-6.4 0 L6.4 0 C6.4 8.2, -6.4 8.2, -6.4 0 Z" fill="#00f5e0" stroke="#08204a" stroke-width="1.45" stroke-linejoin="round"/></g><path d="M21 46 Q32 45.4 43 46 C43 63, 21 63, 21 46 Z" fill="#00f5e0" stroke="#08204a" stroke-width="1.45" stroke-linejoin="round"/></g><rect x="1" y="1" width="62" height="62" rx="14.5" fill="none" stroke="#2f86f6" stroke-width="1.2" opacity="0.7"/></svg>';
+    function currentFabIcon() { return CONFIG.MASCOT_MODE ? FAB_ICON_MASCOT : FAB_ICON_SVG; }
+
     function createFloatingButton() {
         if (document.getElementById('powerllm-fab')) return;
         if (!document.body) return;
@@ -4250,7 +4351,8 @@ ${artifactsHtml}
 
         const icon = document.createElement('span');
         icon.className = 'powerllm-fab-icon';
-        TT.setHTML(icon, FAB_ICON_SVG); // TT-safe: AI Studio blocks raw innerHTML SVG
+        TT.setHTML(icon, currentFabIcon()); // TT-safe: AI Studio blocks raw innerHTML SVG
+        if (CONFIG.MASCOT_MODE) fab.classList.add('powerllm-mascot');
         fab.appendChild(icon);
 
         const badge = document.createElement('span');
@@ -4263,7 +4365,7 @@ ${artifactsHtml}
 
         // v2.7.0: keep a dragged position inside the viewport on window resizes
         window.addEventListener('resize', debounce(() => {
-            if (CONFIG.FAB_POS) applyButtonPosition(fab);
+            if (getFabPos()) applyButtonPosition(fab);
         }, 300));
 
         fab.addEventListener('click', (e) => {
@@ -4340,11 +4442,12 @@ ${artifactsHtml}
                 const rect = fab.getBoundingClientRect();
                 const x = Math.max(8, Math.min(window.innerWidth - rect.width - 8, rect.left));
                 const y = Math.max(8, Math.min(window.innerHeight - rect.height - 8, rect.top));
-                CONFIG.FAB_POS = { x, y };
-                saveSettings();
+                saveFabPos(x, y);
                 fab.style.left = `${x}px`;
                 fab.style.top = `${y}px`;
-                showToast('Button position saved — reset it via the userscript menu.', 'info');
+                showToast(CONFIG.FAB_POS_LINKED
+                    ? 'Position saved for all sites (linked) — reset via the userscript menu.'
+                    : `Position saved for ${fabSiteKey()} — other sites keep theirs.`, 'info');
             }
         };
         // capture retargets moves outside the button to the fab; the document
@@ -4402,7 +4505,7 @@ ${artifactsHtml}
                 setTimeout(() => updateButtonState('IDLE'), 3000);
                 break;
             default:
-                TT.setHTML(downloadIcon, FAB_ICON_SVG);
+                TT.setHTML(downloadIcon, currentFabIcon());
                 downloadIcon.style.color = '';
                 downloadIcon.classList.remove('spinning');
                 // restore the platform badge if a live extraction count replaced it
@@ -4547,6 +4650,13 @@ ${artifactsHtml}
                     font-variant-numeric: tabular-nums;
                     pointer-events: none;
                 }
+                /* v2.7.2: Mascot Mode — Agetha's own badge (rounded, gradient,
+                   border ring) replaces the tile; the site-agnostic drop
+                   shadow stays so she still reads as a floating button. */
+                #powerllm-fab.powerllm-mascot { background: transparent; border-color: transparent; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35); }
+                #powerllm-fab.powerllm-mascot:hover { background: transparent; }
+                #powerllm-fab.powerllm-mascot .powerllm-fab-icon { width: 46px; height: 46px; }
+                #powerllm-fab.powerllm-mascot .powerllm-fab-icon svg { width: 46px; height: 46px; border-radius: 14px; display: block; }
 
                 /* Turbo restore chip (v2.2) */
                 #powerllm-turbo-chip {
@@ -4787,6 +4897,7 @@ ${artifactsHtml}
                 .branch-panes { display: flex; flex: 1; min-height: 0; }
                 .branch-tree-pane { flex: 1; overflow-y: auto; border-right: 1px solid #5f6368; padding: 6px 0; }
                 .branch-preview-pane { flex: 1; overflow-y: auto; padding: 12px 14px; }
+                #powerllm-branch-modal .branch-preview-pane pre { white-space: pre-wrap; word-break: break-word; margin: 8px 0 4px; font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; color: #e8eaed; }
                 .branch-list { font-size: 12px; }
                 .branch-row { display: flex; align-items: center; gap: 6px; padding: 3px 10px 3px 8px; cursor: pointer; color: #bdc1c6; border-left: 2px solid transparent; }
                 .branch-row:hover { background: #2d2e31; }
@@ -5825,12 +5936,33 @@ ${artifactsHtml}
             GM_registerMenuCommand('🗄 Open Vault', () => openVaultDialog());
             GM_registerMenuCommand('🌳 Branch Explorer', () => openBranchExplorer());
             // v2.7.0: free-positioned button — reset back to the docked default
+            // v2.7.2: resets THIS site's slot (or the shared one when linked)
             GM_registerMenuCommand('📍 Reset button position', () => {
-                CONFIG.FAB_POS = null;
+                if (CONFIG.FAB_POS_LINKED) CONFIG.FAB_POS = null;
+                else delete CONFIG.FAB_POS_SITES[fabSiteKey()];
                 saveSettings();
                 const fab = document.getElementById('powerllm-fab');
                 if (fab) applyButtonPosition(fab);
-                showToast('Button position reset to the docked default.', 'info');
+                showToast(CONFIG.FAB_POS_LINKED
+                    ? 'Button position reset to the docked default (all sites).'
+                    : `Button position reset to the docked default for ${fabSiteKey()}.`, 'info');
+            });
+            // v2.7.2: link-all — one shared position across every site again
+            GM_registerMenuCommand('📍 FAB position: per-site ⇄ linked (all sites)', () => toggleFabPosLink());
+            // v2.7.2: Mascot Mode — Agetha replaces the download arrow on the dock tile
+            GM_registerMenuCommand('🎭 Mascot mode: toggle', () => {
+                CONFIG.MASCOT_MODE = !CONFIG.MASCOT_MODE;
+                saveSettings();
+                const fab = document.getElementById('powerllm-fab');
+                if (fab) {
+                    fab.classList.toggle('powerllm-mascot', CONFIG.MASCOT_MODE);
+                    const icon = fab.querySelector('.powerllm-fab-icon');
+                    if (icon) TT.setHTML(icon, currentFabIcon());
+                }
+                showToast(CONFIG.MASCOT_MODE
+                    ? 'Mascot mode ON — Agetha has the button.'
+                    : 'Mascot mode OFF — classic tile restored.', 'info');
+                SettingsPanel.refreshIfOpen();
             });
             GM_registerMenuCommand('⚡ Turbo: toggle DOM pruning', () => {
                 CONFIG.TURBO_ENABLED = !CONFIG.TURBO_ENABLED;
@@ -7847,6 +7979,8 @@ ${artifactsHtml}
         enabled: false,
         observer: null,
         MAX_HEIGHT: 480,
+        LONG_CODE_CHARS: 3000,
+        _lifted: new Map(), // wrapper -> [ancestors whose site max-height we lifted]
 
         start() {
             if (this.enabled) return;
@@ -7867,11 +8001,33 @@ ${artifactsHtml}
         decorate() {
             const pres = document.querySelectorAll('pre');
             for (const pre of pres) {
-                if (pre.__powerllmDecorated) continue;
-                // skip pre's inside our own UI
-                if (pre.closest && pre.closest('.settings-panel, .msg-picker, #powerllm-fab')) continue;
+                if (pre.__powerllmDecorated) { this.refreshCollapse(pre); continue; }
+                // skip pre's inside our own UI — v2.7.2: the branch explorer
+                // preview is a bare <pre> and was getting wrapped + collapsed
+                // by this very module. And skip math: KaTeX/LaTeX renders and
+                // math-y fences are not code (live report).
+                if (pre.closest && pre.closest('.settings-panel, .msg-picker, [id^="powerllm-"], [class^="powerllm-"]')) continue;
+                if (looksLikeMathNode(pre)) continue;
                 pre.__powerllmDecorated = true;
                 this.decoratePre(pre);
+            }
+        },
+
+        // v2.7.2: blocks are decorated ONCE, but code keeps growing while it
+        // streams — a block decorated as short never got its expand button
+        // later, so only the LAST block of a chat (decorated after it
+        // finished growing) had one (live report). Re-check the threshold on
+        // every scan; a manual toggle always wins over the re-check.
+        refreshCollapse(pre) {
+            const wrapper = pre.closest('.powerllm-code-wrap');
+            if (!wrapper || wrapper.dataset.userToggled === '1') return;
+            const long = CONFIG.AUTO_COLLAPSE_CODE && !!(pre.textContent && pre.textContent.length > this.LONG_CODE_CHARS);
+            if (long) {
+                if (!wrapper.classList.contains('powerllm-collapsed')) wrapper.classList.add('powerllm-collapsed');
+                this.addExpandButton(wrapper, pre);
+            } else if (wrapper.classList.contains('powerllm-collapsed')) {
+                wrapper.classList.remove('powerllm-collapsed');
+                this.restoreLifted(wrapper, pre);
             }
         },
 
@@ -7910,18 +8066,57 @@ ${artifactsHtml}
             wrapper.appendChild(bar);
 
             // Auto-collapse very long code blocks (toggleable)
-            if (CONFIG.AUTO_COLLAPSE_CODE && pre.textContent && pre.textContent.length > 3000) {
+            if (CONFIG.AUTO_COLLAPSE_CODE && pre.textContent && pre.textContent.length > this.LONG_CODE_CHARS) {
                 wrapper.classList.add('powerllm-collapsed');
-                const more = document.createElement('button');
-                more.className = 'powerllm-expand-btn';
-                more.type = 'button';
-                more.textContent = '▸ expand long code';
-                more.addEventListener('click', () => {
-                    wrapper.classList.toggle('powerllm-collapsed');
-                    more.textContent = wrapper.classList.contains('powerllm-collapsed') ? '▸ expand long code' : '▾ collapse code';
-                });
-                wrapper.appendChild(more);
+                this.addExpandButton(wrapper, pre);
             }
+        },
+
+        addExpandButton(wrapper, pre) {
+            if (wrapper.querySelector('.powerllm-expand-btn')) return;
+            const more = document.createElement('button');
+            more.className = 'powerllm-expand-btn';
+            more.type = 'button';
+            more.textContent = '▸ expand long code';
+            more.addEventListener('click', () => this.toggleExpand(wrapper, pre, more));
+            wrapper.appendChild(more);
+        },
+
+        // v2.7.2: expanding must beat the SITE's own height caps too — some
+        // platforms wrap code in containers with their own max-height, so
+        // removing our class still left the block cut off at the bottom (live
+        // report). Inline max-height:none on the pre and any capped ancestor
+        // (up to 3 levels up) on expand; revert exactly what we set on
+        // collapse. Overflow is left alone: with no height cap, overflow:hidden
+        // has nothing to clip.
+        toggleExpand(wrapper, pre, btn) {
+            wrapper.dataset.userToggled = '1';
+            const collapsing = wrapper.classList.toggle('powerllm-collapsed');
+            if (btn) btn.textContent = collapsing ? '▸ expand long code' : '▾ collapse code';
+            if (collapsing) {
+                this.restoreLifted(wrapper, pre);
+                return;
+            }
+            pre.style.maxHeight = 'none';
+            const want = pre.scrollHeight + 60;
+            const lifted = [];
+            let el = pre.parentElement, depth = 0;
+            while (el && el !== document.body && depth < 3) {
+                const mh = parseFloat(getComputedStyle(el).maxHeight);
+                if (Number.isFinite(mh) && mh < want) {
+                    el.style.maxHeight = 'none';
+                    lifted.push(el);
+                }
+                el = el.parentElement;
+                depth++;
+            }
+            if (lifted.length) this._lifted.set(wrapper, lifted);
+        },
+
+        restoreLifted(wrapper, pre) {
+            pre.style.maxHeight = '';
+            (this._lifted.get(wrapper) || []).forEach(el => { el.style.maxHeight = ''; });
+            this._lifted.delete(wrapper);
         },
 
         toggle() {
@@ -10469,7 +10664,10 @@ textarea, [contenteditable="true"], [contenteditable="plaintext-only"] { max-hei
             // v2.7.0
             applyButtonPosition,
             // v2.7.1
-            createFloatingButton
+            createFloatingButton,
+            // v2.7.2
+            FAB_ICON_MASCOT, currentFabIcon, looksLikeMathNode, mathTextOf,
+            fabSiteKey, getFabPos, saveFabPos, toggleFabPosLink, htmlToMarkdown, CopyCode
         };
         return; // skip DOM init in test mode
     }

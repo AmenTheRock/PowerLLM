@@ -2,6 +2,47 @@
 
 All notable changes to PowerLLM are documented here.
 
+## v2.7.2 — 2026-12-25 (per-site button positions, math-aware exports, expand-code repairs, Mascot Mode)
+
+- **Button position is saved per site (with a link-all option).** The same
+  {x, y} means a different thing on every site — layout, zoom and viewport
+  differ — so one global spot landed somewhere new on each platform (live
+  report). A drag now saves under the current hostname; the old global
+  position stays as each site's fallback until that site gets its own drag.
+  New userscript menu entries: **📍 FAB position: per-site ⇄ linked (all
+  sites)** toggles back to one shared position (seeding it from the current
+  spot so the button never jumps), and **📍 Reset button position** now
+  resets this site's slot (or the shared one while linked). All restored
+  positions stay clamped to the viewport.
+- **LaTeX / math is no longer recognized as code.** Math-flavored blocks —
+  KaTeX spans, MathJax containers, `language-math`/`latex`/`tex` fences,
+  `$$…$$` blocks — are skipped by the copy-code decorator (no code bar, no
+  auto-collapse) and exported as math: rendered KaTeX/MathJax now emits
+  `$…$` / `$$…$$` from its hidden source copy instead of glyph soup, and a
+  math-y `<pre>` becomes a `$$` block instead of a code fence. Real code
+  gained the reverse fix: generic-platform exports now fence `<pre>` blocks
+  (with their language label) instead of flattening them into paragraphs,
+  and inline `<code>` keeps its backticks.
+- **"Expand long code" actually expands — everywhere.** Some platforms wrap
+  code in containers with their own `max-height`; removing our collapse
+  class still left the block cut off at the bottom (live report). Expanding
+  now lifts our cap AND any capped ancestor (up to 3 levels up), and
+  collapse restores exactly what was lifted.
+- **Every long code block gets its expand button, not just the last one.**
+  Blocks are decorated once, but code keeps growing while it streams — a
+  block decorated as short never got re-checked, so only the last block of
+  a chat (decorated after it finished) had one. The threshold is now
+  re-evaluated on every scan; a manual expand/collapse always wins.
+- **Branch Explorer preview is no longer wrapped by our own copy-code
+  decorator** (its message preview is a bare `<pre>` and was getting
+  auto-collapsed to a 220px sliver — the "cut off in the branch explorer"
+  half of the report). All PowerLLM UI is now excluded, and the preview
+  `<pre>` wraps long lines instead of scrolling sideways.
+- **Mascot Mode.** New userscript menu entry **🎭 Mascot mode: toggle**
+  swaps the download button's face for the Agetha mascot badge (inline
+  copy of `assets/mascot.svg`, persisted setting — same button, same
+  drag/click behavior).
+
 ## v2.7.1 — 2026-12-23 (follow-ups to the v2.7.0 tree + drag fixes)
 
 - **Branch Explorer: "every message is treated as a branch" fixed.** Two

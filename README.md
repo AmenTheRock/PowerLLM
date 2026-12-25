@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="assets/icon.png" width="110" alt="PowerLLM icon">
+<img src="assets/icon.png" width="110" alt="PowerLLM icon"> <img src="assets/mascot.svg" width="110" alt="PowerLLM Agetha mascot">
 
 # PowerLLM — Ultimate AI Chat Exporter
 
@@ -90,7 +90,9 @@ generation · Token HUD (stats strip) · Input auto-grow · Draft guard · Scrol
 (no hijack while reading) · Jump-to-bottom pill + End key · De-hijack scroll-snap ·
 Refocus input after response · Prompt history (↑ in empty input) · Enter sends
 (off = Ctrl+Enter) · Sound when response completes · Warn before exporting
-mid-stream · Claude quota bar (5h/week) · DeepSeek real token usage
+mid-stream · Claude quota bar (5h/week) · DeepSeek real token usage · Mascot mode
+(Agetha replaces the ⬇ face — Tampermonkey menu) · Per-site button position
+(drag it on each site, or link them via the Tampermonkey menu)
 
 ## Hotkeys
 

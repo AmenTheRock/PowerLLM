@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="PowerLLM Agetha Mascot Logo">
+  <defs>
+    <linearGradient id="plm-bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0b1b3d"/>
+      <stop offset="1" stop-color="#1249a8"/>
+    </linearGradient>
+    <clipPath id="plm-clip">
+      <rect x="1" y="1" width="62" height="62" rx="14.5"/>
+    </clipPath>
+  </defs>
+
+  <rect x="1" y="1" width="62" height="62" rx="14.5" fill="url(#plm-bg)"/>
+
+  <g clip-path="url(#plm-clip)">
+    <path d="M0 16 L64 16 L64 64 L0 64 Z" fill="#09295c"/>
+    <path d="M8 64 L7 43 Q6 23 12 14 L52 14 Q58 23 57 43 L56 64 Z" fill="#dcf0ff"/>
+    <path d="M0 21 L9 19 L7 34 L2 42 L0 40 Z" fill="#009be6"/>
+    <path d="M55 19 L64 17 L64 42 L58 38 L57 30 Z" fill="#009be6"/>
+
+    <path d="M0 0 L22 0 L18 22 L9 25 L0 24 Z" fill="#2f86f6"/>
+    <path d="M0 13 L14 20 M8 18 L4 24" stroke="#092e6e" stroke-width="0.9" stroke-linecap="round"/>
+
+    <path d="M19 0 L64 0 L64 21 L57 28 L53 21 L46 30 L40 22 L33 33 L26 22 L18 28 L14 21 Z" fill="#00ccff"/>
+    <path d="M19 9 L57 14 M39 0 L35 23" stroke="#06528f" stroke-width="0.9" stroke-linecap="round"/>
+    <path d="M55 5 L64 0 L64 16 L57 14 Z" fill="#8efbff"/>
+
+    <g transform="translate(38.5, 10.5) rotate(10)">
+      <path d="M-2.2 4 h14.9" stroke="#ffffff" stroke-width="1.3" stroke-linecap="round"/>
+      <rect x="0" y="0" width="10.5" height="8" rx="2" fill="#081633" stroke="#ffffff" stroke-width="0.95"/>
+      <path d="M5.25 1.5 v3.1 M3.6 3.2 L5.25 4.8 L6.9 3.2" stroke="#00f5e0" stroke-width="1.05" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+      <path d="M2.6 6.2 h5.3" stroke="#a9c9ff" stroke-width="0.95" stroke-linecap="round"/>
+    </g>
+
+    <g transform="translate(15.5, 34.5) rotate(20)">
+      <path d="M-6.4 0 L6.4 0 C6.4 8.2, -6.4 8.2, -6.4 0 Z" fill="#00f5e0" stroke="#08204a" stroke-width="1.45" stroke-linejoin="round"/>
+    </g>
+    <g transform="translate(48.5, 34.5) rotate(-20)">
+      <path d="M-6.4 0 L6.4 0 C6.4 8.2, -6.4 8.2, -6.4 0 Z" fill="#00f5e0" stroke="#08204a" stroke-width="1.45" stroke-linejoin="round"/>
+    </g>
+
+    <path d="M21 46 Q32 45.4 43 46 C43 63, 21 63, 21 46 Z" fill="#00f5e0" stroke="#08204a" stroke-width="1.45" stroke-linejoin="round"/>
+  </g>
+
+  <rect x="1" y="1" width="62" height="62" rx="14.5" fill="none" stroke="#2f86f6" stroke-width="1.2" opacity="0.7"/>
+</svg>
