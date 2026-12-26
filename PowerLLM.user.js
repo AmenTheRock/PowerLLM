@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         PowerLLM — Ultimate AI Chat Exporter
 // @namespace    https://github.com/AmenTheRock
-// @version      2.8.0
+// @version      2.8.1
 // @author       AmenTheRock
 // @license      AGPL-3.0
 // @homepageURL  https://github.com/AmenTheRock/PowerLLM
@@ -202,7 +202,7 @@
 
     // v2.3: single source of truth for the version reported in exported front
     // matter (was a hardcoded "1.0.0" that drifted from the real script version).
-    const SCRIPT_VERSION = '2.8.0';
+    const SCRIPT_VERSION = '2.8.1';
 
     const DEFAULT_CONFIG = {
         // Format & content

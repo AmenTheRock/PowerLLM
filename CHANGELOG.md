@@ -2,6 +2,12 @@
 
 All notable changes to PowerLLM are documented here.
 
+## v2.8.1 — 2026-12-26 (sync nudge)
+
+- Version bump only, no code changes: Greasy Fork pulls a listing forward
+  only when the version number rises, so the repo ships a fresh number.
+  Everything from v2.8.0 is unchanged.
+
 ## v2.8.0 — 2026-12-26 (site-specific parity pack: 16 new modules, command palette, per-site settings)
 
 - **Command palette (`Ctrl+K`) and rebindable hotkeys.** Every PowerLLM
