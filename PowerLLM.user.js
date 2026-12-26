@@ -1,13 +1,11 @@
 // ==UserScript==
 // @name         PowerLLM — Ultimate AI Chat Exporter
 // @namespace    https://github.com/AmenTheRock
-// @version      2.7.2
+// @version      2.8.0
 // @author       AmenTheRock
 // @license      AGPL-3.0
 // @homepageURL  https://github.com/AmenTheRock/PowerLLM
 // @supportURL   https://github.com/AmenTheRock/PowerLLM/issues
-// @updateURL    https://raw.githubusercontent.com/AmenTheRock/PowerLLM/main/PowerLLM.user.js
-// @downloadURL  https://raw.githubusercontent.com/AmenTheRock/PowerLLM/main/PowerLLM.user.js
 // @description  One script for every AI chat: export ChatGPT, Claude, Gemini, AI Studio, Grok, Copilot, Perplexity, DeepSeek, Qwen, Z.ai, Kimi, Poe, Venice AI, Meta AI, Manus, NotebookLM, LMArena, Genspark and 25+ more platforms to Markdown, HTML, PDF, JSON, JSONL, ShareGPT, Alpaca, TXT, CSV or ZIP. Branch Explorer, draft saver, wide/zen modes, one-click backup, embedded images, watch mode and Turbo included. 100% local — nothing leaves your browser.
 // @match        https://aistudio.google.com/*
 // @match        https://chatgpt.com/*
@@ -102,6 +100,8 @@
 // @connect      *.google.com
 // @noframes
 // @run-at       document-start
+// @downloadURL https://update.greasyfork.org/scripts/612032/PowerLLM%20%E2%80%94%20Ultimate%20AI%20Chat%20Exporter.user.js
+// @updateURL https://update.greasyfork.org/scripts/612032/PowerLLM%20%E2%80%94%20Ultimate%20AI%20Chat%20Exporter.meta.js
 // ==/UserScript==
 
 /*
@@ -202,7 +202,7 @@
 
     // v2.3: single source of truth for the version reported in exported front
     // matter (was a hardcoded "1.0.0" that drifted from the real script version).
-    const SCRIPT_VERSION = '2.7.2';
+    const SCRIPT_VERSION = '2.8.0';
 
     const DEFAULT_CONFIG = {
         // Format & content
@@ -286,7 +286,39 @@
         SOUND_ON_COMPLETE: false,      // beep when a response finishes
         STREAMING_GUARD: true,        // warn (not export) while a reply is still streaming
         CLAUDE_QUOTA_BAR: false,      // 5h/weekly usage bar under composer (claude.ai)
-        DEEPSEEK_TOKEN_USAGE: false   // real accumulated token usage (DeepSeek)
+        DEEPSEEK_TOKEN_USAGE: false,  // real accumulated token usage (DeepSeek)
+        // ---- Export & backup ----
+        ZIP_DEFLATE: true,
+        EXTRACT_CODE_FILES: false,
+        CHUNK_MAX_TOKENS: 0,          // 0 = disabled (single file)
+        CITATION_STYLE: 'inline',     // 'inline' | 'footnotes' | 'endnotes' | 'named' | 'none'
+        FS_AUTO_BACKUP: false,
+        FS_AUTO_BACKUP_MINS: 10,
+        // ---- Resilience & safety ----
+        AUTO_RETRY: false,
+        AUTO_RETRY_COOLDOWN_MS: 15000,
+        AUTO_RETRY_MAX: 5,
+        SSE_ANTI_RECALL: true,
+        GLOBAL_STREAM_BUFFER: true,
+        PII_REDACT_WARN: false,
+        // ---- Reading, rendering & UX ----
+        COPY_AS_LATEX: true,
+        TABLE_COPY_BAR: true,
+        RTL_AUTO_FIX: true,
+        LIVE_OUTLINE: false,
+        LIVE_TELEMETRY: true,
+        DESKTOP_NOTIFY: false,
+        TAB_BADGE: true,
+        OLED_THEME: false,
+        TEMP_CHAT_DEFAULT: false,
+        CHATGPT_COST_ESTIMATE: false,
+        PPLX_QUOTA_BAR: false,
+        GLOBAL_CTX_LIMIT: 128000,
+        GLOBAL_CTX_BAR: false,
+        INLINE_PREVIEW: true,
+        // ---- Organization & prompts ----
+        SLASH_PROMPTS: true,
+        CAPTURE_TTS_AUDIO: true
     };
 
     const STORAGE_KEY = 'powerllm_config_v2';
@@ -452,8 +484,9 @@
             '{title}': (conv.title || 'chat').trim(),
             '{date}': new Date().toISOString().slice(0, 10),
             '{timestamp}': new Date().toISOString().replace(/[:T]/g, '-').substring(0, 16),
-            '{timestamplocal}': new Date().toISOString().slice(0, 10),
-            '{tag}': tags[0] || tags.length ? '' : '',
+            '{timestamplocal}': new Date().toLocaleString().replace(/[\/:,\s]+/g, '-'),
+            '{timestampLocal}': new Date().toLocaleString().replace(/[\/:,\s]+/g, '-'),
+            '{tag}': tags[0] || '',
             '{tags}': tags.join('_')
         };
         // {tag1}..{tag9}
@@ -636,7 +669,7 @@
         let prev = sorted[0];
         for (let i = 1; i <= sorted.length; i++) {
             if (sorted[i] === prev + 1) { prev = sorted[i]; continue; }
-            parts.push(start === prev ? `${start}` : `${start}-${[prev]}`);
+            parts.push(start === prev ? `${start}` : `${start}-${prev}`);
             start = prev = sorted[i];
         }
         return parts.join(', ');
@@ -989,7 +1022,7 @@
                 if (!CONFIG.INCLUDE_USER) { pendingThinking = []; pendingCode = []; continue; }
                 const images = (CONFIG.INCLUDE_IMAGES && msg.images) ? msg.images : [];
                 if (!msg.text && images.length === 0) continue;
-                md += `${msg.index === meta.from ? `<a id="user-${msg.index}"></a>\n\n` : ''}${formatMessageHeader('user', msg.index)}\n\n`;
+                md += `<a id="user-${msg.index}"></a>\n\n${formatMessageHeader('user', msg.index)}\n\n`;
                 if (CONFIG.TIMESTAMP && msg.timestamp) md += `*${msg.timestamp}*\n\n`;
                 if (msg.text) md += `${msg.text}\n\n`;
                 if (images.length > 0) {
@@ -1052,6 +1085,9 @@
             md += `\n> AI hint: ${appendixImages.length} images embedded above as base64; use code to decode if your viewer does not render data URLs.\n`;
         }
 
+        if (typeof CitationFormatter !== 'undefined' && CONFIG.CITATION_STYLE && CONFIG.CITATION_STYLE !== 'inline') {
+            md = CitationFormatter.format(md, CONFIG.CITATION_STYLE);
+        }
         return md;
     }
 
@@ -1096,7 +1132,7 @@
             systemPrompt: conv.systemPrompt || undefined,
             range: { mode: CONFIG.RANGE_MODE, from: meta.from, to: meta.to, total: meta.total, ids: meta.ids },
             messageCount: meta.list.length,
-            exporter: 'PowerLLM v2.1.0',
+            exporter: `PowerLLM v${SCRIPT_VERSION}`,
             messages: meta.list.map(msg => {
                 const record = {
                     index: msg.index,
@@ -1207,7 +1243,7 @@
 
     function generateTXT(conv, meta) {
         let out = '';
-        if (CONFIG.YAML_FRONTMATTER !== 'never') {
+        if (CONFIG.YAML_FRONTMATTER && CONFIG.YAML_FRONTMATTER !== 'never') {
             out += `Title: ${conv.title}\n`;
             out += `Platform: ${PLATFORM.label}\n`;
             if (CONFIG.TIMESTAMP) out += `Exported: ${new Date().toISOString()}\n`;
@@ -1269,13 +1305,176 @@
             .replace(/"/g, '&quot;');
     }
 
+    // Full zero-dependency Markdown -> HTML renderer for HTML & PDF exports
+    function markdownToHtml(raw) {
+        const src = String(raw || '').replace(/\r\n?/g, '\n');
+        // 1) Extract fenced code blocks into placeholders so inner syntax is never altered
+        const codeBlocks = [];
+        const withPlaceholders = src.replace(/```([A-Za-z0-9_+#.-]*)[ \t]*\n([\s\S]*?)```/g, (_, lang, code) => {
+            const idx = codeBlocks.length;
+            const cls = lang ? ` class="language-${htmlEscape(lang)}"` : '';
+            const label = lang ? `<div class="code-lang">${htmlEscape(lang)}</div>` : '';
+            codeBlocks.push(`<div class="code-wrap">${label}<pre><code${cls}>${htmlEscape(code.replace(/\n$/, ''))}</code></pre></div>`);
+            return `\n\n\u0000CODEBLOCK_${idx}\u0000\n\n`;
+        });
+
+        // 2) Safe inline formatter (protects inline code spans first)
+        const inlineMd = (line) => {
+            const inlineCodes = [];
+            let s = String(line || '').replace(/`([^`\n]+)`/g, (_, c) => {
+                const i = inlineCodes.length;
+                inlineCodes.push(`<code>${htmlEscape(c)}</code>`);
+                return `\u0000INLINECODE_${i}\u0000`;
+            });
+            s = htmlEscape(s);
+            // Images ![alt](url) before links [text](url)
+            s = s.replace(/!\[([^\]]*)\]\((https?:\/\/[^)\s]+|data:image\/[^)\s]+)\)/g, (_, alt, url) =>
+                `<img src="${url}" alt="${alt}" loading="lazy">`
+            );
+            // Links [text](url)
+            s = s.replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+|#[^)\s]+)\)/g, (_, label, url) => {
+                const isHash = url.startsWith('#');
+                return `<a href="${url}"${isHash ? '' : ' target="_blank" rel="noopener noreferrer"'}>${label}</a>`;
+            });
+            // Bold, italic, strikethrough
+            s = s.replace(/\*\*\*([^*\n]+)\*\*\*/g, '<strong><em>$1</em></strong>');
+            s = s.replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>');
+            s = s.replace(/__([^_\n]+)__/g, '<strong>$1</strong>');
+            s = s.replace(/(^|[\s(>])\*([^*\n]+)\*(?=[\s).,!?:;<]|$)/g, '$1<em>$2</em>');
+            s = s.replace(/~~([^~\n]+)~~/g, '<del>$1</del>');
+            // Restore inline code
+            s = s.replace(/\u0000INLINECODE_(\d+)\u0000/g, (_, i) => inlineCodes[Number(i)] || '');
+            return s;
+        };
+
+        const splitTableRow = (row) => {
+            const trimmed = row.trim().replace(/^\|/, '').replace(/\|$/, '');
+            return trimmed.split('|').map(c => c.trim());
+        };
+        const isTableSep = (line) => /^\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)+\|?\s*$/.test(line);
+
+        // 3) Block-level parser
+        const lines = withPlaceholders.split('\n');
+        const out = [];
+        let i = 0;
+        while (i < lines.length) {
+            const line = lines[i];
+            const trimmed = line.trim();
+            if (!trimmed) { i++; continue; }
+
+            // Code block placeholder
+            const cbMatch = trimmed.match(/^\u0000CODEBLOCK_(\d+)\u0000$/);
+            if (cbMatch) {
+                out.push(codeBlocks[Number(cbMatch[1])] || '');
+                i++;
+                continue;
+            }
+
+            // Horizontal rule
+            if (/^(?:-{3,}|\*{3,}|_{3,})$/.test(trimmed)) {
+                out.push('<hr>');
+                i++;
+                continue;
+            }
+
+            // ATX Heading (# .. ######)
+            const hMatch = trimmed.match(/^(#{1,6})\s+(.*)$/);
+            if (hMatch) {
+                const lvl = hMatch[1].length;
+                out.push(`<h${lvl}>${inlineMd(hMatch[2])}</h${lvl}>`);
+                i++;
+                continue;
+            }
+
+            // Table (header line + separator line)
+            if (line.includes('|') && i + 1 < lines.length && isTableSep(lines[i + 1])) {
+                const headers = splitTableRow(line);
+                i += 2;
+                const rows = [];
+                while (i < lines.length && lines[i].trim() && lines[i].includes('|')) {
+                    rows.push(splitTableRow(lines[i]));
+                    i++;
+                }
+                const thead = `<thead><tr>${headers.map(h => `<th>${inlineMd(h)}</th>`).join('')}</tr></thead>`;
+                const tbody = rows.length
+                    ? `<tbody>${rows.map(r => `<tr>${headers.map((_, ci) => `<td>${inlineMd(r[ci] || '')}</td>`).join('')}</tr>`).join('')}</tbody>`
+                    : '';
+                out.push(`<div class="table-wrap"><table>${thead}${tbody}</table></div>`);
+                continue;
+            }
+
+            // Blockquote
+            if (/^>\s?/.test(trimmed)) {
+                const bq = [];
+                while (i < lines.length && /^>\s?/.test(lines[i].trim())) {
+                    bq.push(lines[i].trim().replace(/^>\s?/, ''));
+                    i++;
+                }
+                out.push(`<blockquote>${markdownToHtml(bq.join('\n'))}</blockquote>`);
+                continue;
+            }
+
+            // Unordered list
+            if (/^[-*+]\s+/.test(trimmed)) {
+                const items = [];
+                while (i < lines.length && /^\s*[-*+]\s+/.test(lines[i])) {
+                    items.push(`<li>${inlineMd(lines[i].replace(/^\s*[-*+]\s+/, ''))}</li>`);
+                    i++;
+                }
+                out.push(`<ul>${items.join('')}</ul>`);
+                continue;
+            }
+
+            // Ordered list
+            if (/^\d+\.\s+/.test(trimmed)) {
+                const items = [];
+                while (i < lines.length && /^\s*\d+\.\s+/.test(lines[i])) {
+                    items.push(`<li>${inlineMd(lines[i].replace(/^\s*\d+\.\s+/, ''))}</li>`);
+                    i++;
+                }
+                out.push(`<ol>${items.join('')}</ol>`);
+                continue;
+            }
+
+            // Paragraph (collect consecutive non-block lines)
+            const para = [];
+            while (
+                i < lines.length &&
+                lines[i].trim() &&
+                !/^\u0000CODEBLOCK_\d+\u0000$/.test(lines[i].trim()) &&
+                !/^#{1,6}\s+/.test(lines[i].trim()) &&
+                !/^(?:-{3,}|\*{3,}|_{3,})$/.test(lines[i].trim()) &&
+                !/^>\s?/.test(lines[i].trim()) &&
+                !/^\s*[-*+]\s+/.test(lines[i]) &&
+                !/^\s*\d+\.\s+/.test(lines[i]) &&
+                !(lines[i].includes('|') && i + 1 < lines.length && isTableSep(lines[i + 1]))
+            ) {
+                para.push(inlineMd(lines[i]));
+                i++;
+            }
+            if (para.length) out.push(`<p>${para.join('<br>')}</p>`);
+        }
+
+        // Restore any code blocks that were embedded inside nested text
+        return out.join('\n').replace(/\u0000CODEBLOCK_(\d+)\u0000/g, (_, idx) => codeBlocks[Number(idx)] || '');
+    }
+
     function generateHTML(conv, meta) {
+        const turns = collateTurns(meta.list);
+        const tocItems = [];
         let body = '';
-        for (const msg of collateTurns(meta.list)) {
+        for (const msg of turns) {
             if (msg.role === 'user' && !CONFIG.INCLUDE_USER) continue;
             if (msg.role === 'model' && !CONFIG.INCLUDE_MODEL) continue;
 
-            const cls = msg.role === 'user' ? 'user' : 'model';
+            const isUser = msg.role === 'user';
+            const cls = isUser ? 'user' : 'model';
+            const anchorId = `user-${msg.index}`;
+            if (isUser && CONFIG.TOC) {
+                const preview = firstSentencePreview(msg.text || '', 72) || `Turn ${msg.index}`;
+                tocItems.push(`<li><a href="#${anchorId}">Q${tocItems.length + 1}: ${htmlEscape(preview)}</a></li>`);
+            }
+
             const parts = [];
             if (CONFIG.INCLUDE_THINKING && msg.thinking) {
                 parts.push(`<details class="thinking"><summary>Thinking</summary><pre>${htmlEscape(msg.thinking)}</pre></details>`);
@@ -1286,34 +1485,31 @@
             if (CONFIG.INCLUDE_CODE_EXECUTION && msg.codeResult) {
                 parts.push(`<details class="result"><summary>Code Execution Result</summary><pre>${htmlEscape(msg.codeResult)}</pre></details>`);
             }
-            // minimal inline markdown rendering (strong/code headings) — no external libs
-            const textHtml = htmlEscape(msg.text || '')
-                .replace(/^### (.*)$/gm, '<h3>$1</h3>')
-                .replace(/^## (.*)$/gm, '<h2>$1</h2>')
-                .replace(/^# (.*)$/gm, '<h1>$1</h1>')
-                .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
-                .replace(/`([^`]+)`/g, '<code>$1</code>')
-                .replace(/\n/g, '<br>');
-            parts.push(`<div class="text">${textHtml}</div>`);
+            if (msg.text) {
+                parts.push(`<div class="text">${markdownToHtml(msg.text)}</div>`);
+            }
             if (CONFIG.INCLUDE_IMAGES && msg.images) {
                 for (const ref of msg.images) {
                     parts.push(`<img src="${htmlEscape(ref.src)}" alt="image" loading="lazy">`);
                 }
             }
-            body += `<section class="turn ${cls}">
-                <header>${htmlEscape(roleLabel(msg.role))}${CONFIG.TURN_NUMBERS ? ` [#${msg.index}]` : ''}</header>
+            const ts = (CONFIG.TIMESTAMP && msg.timestamp) ? `<span class="ts">${htmlEscape(msg.timestamp)}</span>` : '';
+            body += `<section class="turn ${cls}"${isUser ? ` id="${anchorId}"` : ''}>
+                <header><span>${htmlEscape(roleLabel(msg.role))}${CONFIG.TURN_NUMBERS ? ` [#${msg.index}]` : ''}</span>${ts}</header>
                 ${parts.join('\n')}
             </section>\n`;
         }
+
+        const tocBlock = (CONFIG.TOC && tocItems.length > 0)
+            ? `<nav class="toc"><h2>Table of Contents</h2><ul>${tocItems.join('')}</ul></nav>`
+            : '';
 
         const systemBlock = (CONFIG.INCLUDE_SYSTEM_PROMPT && conv.systemPrompt)
             ? `<details class="system"><summary>System Instructions</summary><pre>${htmlEscape(conv.systemPrompt)}</pre></details>`
             : '';
 
         const title = htmlEscape(conv.title || 'AI Conversation');
-        const rangeNote = CONFIG.RANGE_MODE !== 'all'
-            ? `<p class="range">Exported messages ${meta.from}–${meta.to} of ${meta.total}</p>`
-            : '';
+        const rangeNote = `<p class="range">Exported messages ${meta.from}–${meta.to} of ${meta.total}</p>`;
 
         let artifactsHtml = '';
         if (CONFIG.NBLM_ARTIFACTS && conv.artifacts && conv.artifacts.length > 0) {
@@ -1328,7 +1524,7 @@
                 }
                 return `<details class="artifact"><summary>${label} — ${htmlEscape(a.title || 'untitled')}</summary>${inner}</details>`;
             }).join('\n');
-            artifactsHtml = `<h2>Artifacts & Studio Outputs</h2>\n${blocks}`;
+            artifactsHtml = `<section class="artifacts"><h2>Artifacts &amp; Studio Outputs</h2>\n${blocks}</section>`;
         }
 
         return `<!DOCTYPE html>
@@ -1338,28 +1534,149 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${title} — PowerLLM Export</title>
 <style>
-:root { color-scheme: light dark; }
-body { font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; max-width: 860px; margin: 0 auto; padding: 24px; line-height: 1.6; }
-h1 { font-size: 1.6rem; }
-.turn { border: 1px solid rgba(128,128,128,0.35); border-radius: 10px; padding: 14px 18px; margin: 18px 0; }
-.turn.user { background: rgba(26,115,232,0.07); }
-.turn.model { background: rgba(52,168,83,0.07); }
-.turn header { font-weight: 700; text-transform: uppercase; font-size: 0.8rem; letter-spacing: 0.06em; opacity: 0.75; margin-bottom: 8px; }
-.turn .text { white-space: normal; word-wrap: break-word; }
-details { margin: 8px 0; }
-details pre { background: rgba(128,128,128,0.15); padding: 10px; border-radius: 6px; overflow-x: auto; white-space: pre-wrap; }
+:root {
+  color-scheme: light dark;
+  --bg: #f8f9fb;
+  --card: #ffffff;
+  --user-bg: #eef4ff;
+  --user-accent: #1a73e8;
+  --model-bg: #ffffff;
+  --model-accent: #188038;
+  --text: #1f2328;
+  --muted: #59636e;
+  --border: #d0d7de;
+  --code-bg: #f2f4f7;
+  --inline-code-bg: rgba(127, 138, 152, 0.16);
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #111318;
+    --card: #191c22;
+    --user-bg: #182334;
+    --user-accent: #6ea8fe;
+    --model-bg: #191c22;
+    --model-accent: #52c47d;
+    --text: #e6edf3;
+    --muted: #8b949e;
+    --border: #30363d;
+    --code-bg: #0d1117;
+    --inline-code-bg: rgba(110, 118, 129, 0.28);
+  }
+}
+* { box-sizing: border-box; }
+body {
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  max-width: 900px;
+  margin: 0 auto;
+  padding: 28px 20px 48px;
+  line-height: 1.65;
+  font-size: 15px;
+}
+h1.doc-title { font-size: 1.75rem; line-height: 1.25; margin: 0 0 6px; }
+.range { color: var(--muted); font-size: 0.88rem; margin: 0 0 18px; }
+.toc {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 14px 18px;
+  margin: 16px 0 24px;
+}
+.toc h2 { font-size: 0.9rem; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); margin: 0 0 8px; }
+.toc ul { margin: 0; padding-left: 18px; }
+.toc li { margin: 3px 0; font-size: 0.92rem; }
+.turn {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 16px 20px;
+  margin: 16px 0;
+  background: var(--card);
+  border-left: 4px solid var(--border);
+}
+.turn.user { background: var(--user-bg); border-left-color: var(--user-accent); }
+.turn.model { background: var(--model-bg); border-left-color: var(--model-accent); }
+.turn header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-weight: 700;
+  text-transform: uppercase;
+  font-size: 0.78rem;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+  margin-bottom: 10px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--border);
+}
+.turn header .ts { font-weight: 400; text-transform: none; letter-spacing: 0; }
+.turn .text h1, .turn .text h2, .turn .text h3, .turn .text h4 { line-height: 1.3; margin: 1.1em 0 0.45em; }
+.turn .text h1 { font-size: 1.35rem; }
+.turn .text h2 { font-size: 1.18rem; border-bottom: 1px solid var(--border); padding-bottom: 4px; }
+.turn .text h3 { font-size: 1.05rem; }
+.turn .text p { margin: 0.65em 0; }
+.turn .text ul, .turn .text ol { margin: 0.6em 0; padding-left: 22px; }
+.turn .text li { margin: 0.25em 0; }
+.turn .text blockquote {
+  margin: 0.8em 0;
+  padding: 6px 14px;
+  border-left: 3px solid var(--muted);
+  color: var(--muted);
+  background: rgba(127, 138, 152, 0.08);
+  border-radius: 0 6px 6px 0;
+}
+.turn .text hr { border: 0; border-top: 1px solid var(--border); margin: 14px 0; }
+.turn .text a { color: var(--user-accent); text-decoration: none; }
+.turn .text a:hover { text-decoration: underline; }
+.turn .text code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.88em;
+  background: var(--inline-code-bg);
+  padding: 1px 5px;
+  border-radius: 4px;
+}
+.code-wrap {
+  margin: 12px 0;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--code-bg);
+}
+.code-lang {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.72rem;
+  color: var(--muted);
+  padding: 4px 10px;
+  border-bottom: 1px solid var(--border);
+  text-transform: lowercase;
+}
+.code-wrap pre { margin: 0; padding: 12px 14px; overflow-x: auto; font-size: 0.86rem; line-height: 1.5; }
+.code-wrap pre code { background: none; padding: 0; font-size: inherit; }
+.table-wrap { overflow-x: auto; margin: 12px 0; border: 1px solid var(--border); border-radius: 8px; }
+table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+th, td { padding: 8px 11px; text-align: left; border-bottom: 1px solid var(--border); vertical-align: top; }
+th { background: var(--code-bg); font-weight: 600; }
+tr:last-child td { border-bottom: 0; }
+details { margin: 8px 0; border: 1px solid var(--border); border-radius: 8px; padding: 6px 10px; background: var(--code-bg); }
+details summary { cursor: pointer; font-weight: 600; font-size: 0.88rem; }
+details pre { margin: 8px 0 2px; overflow-x: auto; white-space: pre-wrap; font-size: 0.84rem; }
 img { max-width: 100%; height: auto; border-radius: 8px; margin: 8px 0; }
-.range { font-style: italic; opacity: 0.7; }
-footer { margin-top: 40px; font-size: 0.75rem; opacity: 0.6; }
+footer { margin-top: 36px; padding-top: 14px; border-top: 1px solid var(--border); font-size: 0.78rem; color: var(--muted); }
+@media print {
+  body { background: #fff; color: #000; padding: 0; max-width: none; }
+  .turn { break-inside: avoid; box-shadow: none; }
+  a { color: #000; text-decoration: none; }
+}
 </style>
 </head>
 <body>
-<h1>${title}</h1>
-${systemBlock}
+<h1 class="doc-title">${title}</h1>
 ${rangeNote}
+${tocBlock}
+${systemBlock}
 ${body}
 ${artifactsHtml}
-<footer>Exported by PowerLLM (AmenTheRock) — ${htmlEscape(PLATFORM.label)} — ${htmlEscape(new Date().toUTCString())}</footer>
+<footer>Exported by PowerLLM v${htmlEscape(SCRIPT_VERSION)} — ${htmlEscape(PLATFORM.label)} — ${htmlEscape(new Date().toUTCString())}</footer>
 </body>
 </html>`;
     }
@@ -1408,6 +1725,7 @@ ${artifactsHtml}
             case 'txt': return 'txt';
             case 'csv': return 'csv';
             case 'html': return 'html';
+            case 'docx': return 'docx';
             case 'pdf': return 'pdf';
             default: return 'md';
         }
@@ -1455,6 +1773,20 @@ ${artifactsHtml}
                 content = generateHTML(conv, meta);
                 mime = 'text/html;charset=utf-8';
                 break;
+            case 'docx': {
+                if (typeof DocxExporter === 'undefined') return { error: 'DOCX exporter unavailable.' };
+                const blob = await DocxExporter.buildBlob(conv, meta);
+                const dlName = safeFilename(filenameBase, 'docx');
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = dlName;
+                document.body.appendChild(a);
+                a.click();
+                a.remove();
+                setTimeout(() => URL.revokeObjectURL(url), 30000);
+                return { ok: true, printed: true, customMsg: `Exported ${meta.list.length} of ${meta.total} messages as DOCX (${formatSize(blob.size)}).`, meta };
+            }
             case 'pdf': {
                 const ok = generatePDF(conv, meta);
                 if (!ok) return { error: 'PDF export failed (popup blocked?)' };
@@ -4040,7 +4372,7 @@ ${artifactsHtml}
                 return;
             }
             if (payload.printed) {
-                showToast('Print dialog opened — choose "Save as PDF".', 'success');
+                showToast(payload.customMsg || 'Print dialog opened — choose "Save as PDF".', 'success');
                 updateButtonState('SUCCESS');
                 return;
             }
@@ -4481,33 +4813,61 @@ ${artifactsHtml}
         }
     }
 
+    function getFabStatusBadge() {
+        if (!downloadButton) return null;
+        let badge = downloadButton.querySelector('#powerllm-fab-status-badge');
+        if (!badge) {
+            badge = document.createElement('span');
+            badge.id = 'powerllm-fab-status-badge';
+            badge.style.cssText = 'position:absolute;top:-4px;left:-4px;width:15px;height:15px;border-radius:50%;background:#1e1f22;border:1px solid rgba(255,255,255,0.22);display:none;align-items:center;justify-content:center;font-size:10px;line-height:1;font-weight:700;pointer-events:none;z-index:2;box-shadow:0 1px 4px rgba(0,0,0,0.45);';
+            downloadButton.appendChild(badge);
+        }
+        return badge;
+    }
+
     function updateButtonState(state) {
         if (!downloadButton || !downloadIcon) return;
         downloadButton.style.opacity = '1';
         downloadButton.style.cursor = 'pointer';
+        // Always keep the main FAB icon intact (never replace or spin it)
+        downloadIcon.classList.remove('spinning');
+        downloadIcon.style.color = '';
+        TT.setHTML(downloadIcon, currentFabIcon());
 
+        const badge = getFabStatusBadge();
         switch (state) {
             case 'WORKING':
-                TT.setHTML(downloadIcon, FAB_ICON_SPINNER);
-                downloadIcon.style.color = '';
-                downloadIcon.classList.add('spinning');
+                if (badge) {
+                    TT.setHTML(badge, FAB_ICON_SPINNER);
+                    badge.style.color = '';
+                    badge.style.display = 'flex';
+                    badge.classList.add('spinning');
+                }
                 break;
             case 'SUCCESS':
-                downloadIcon.textContent = '✓';
-                downloadIcon.style.color = '#6fe39b';
-                downloadIcon.classList.remove('spinning');
+                if (badge) {
+                    badge.classList.remove('spinning');
+                    badge.textContent = '✓';
+                    badge.style.color = '#6fe39b';
+                    badge.style.display = 'flex';
+                }
                 setTimeout(() => updateButtonState('IDLE'), 3000);
                 break;
             case 'ERROR':
-                downloadIcon.textContent = '✕';
-                downloadIcon.style.color = '#ff9c93';
-                downloadIcon.classList.remove('spinning');
+                if (badge) {
+                    badge.classList.remove('spinning');
+                    badge.textContent = '✕';
+                    badge.style.color = '#ff9c93';
+                    badge.style.display = 'flex';
+                }
                 setTimeout(() => updateButtonState('IDLE'), 3000);
                 break;
             default:
-                TT.setHTML(downloadIcon, currentFabIcon());
-                downloadIcon.style.color = '';
-                downloadIcon.classList.remove('spinning');
+                if (badge) {
+                    badge.classList.remove('spinning');
+                    badge.style.display = 'none';
+                    badge.textContent = '';
+                }
                 // restore the platform badge if a live extraction count replaced it
                 const idleBadge = downloadButton.querySelector('.powerllm-fab-badge');
                 if (idleBadge && idleBadge.dataset.initials) idleBadge.textContent = idleBadge.dataset.initials;
@@ -4634,6 +4994,8 @@ ${artifactsHtml}
                 #powerllm-fab .powerllm-fab-icon { width: 24px; height: 24px; display: flex; align-items: center; justify-content: center; font-size: 16px; line-height: 1; }
                 #powerllm-fab .powerllm-fab-icon svg { width: 24px; height: 24px; display: block; }
                 #powerllm-fab .powerllm-fab-icon.spinning { animation: powerllm-spin 1s linear infinite; display: inline-block; }
+                #powerllm-fab #powerllm-fab-status-badge svg { width: 11px; height: 11px; display: block; }
+                #powerllm-fab #powerllm-fab-status-badge.spinning svg { animation: powerllm-spin 1s linear infinite; transform-origin: center; }
                 @keyframes powerllm-spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
                 #powerllm-fab .powerllm-fab-badge {
                     position: absolute;
@@ -5091,11 +5453,7 @@ ${artifactsHtml}
 
             const fmtRow = document.createElement('div');
             fmtRow.className = 'fmt-row';
-            const FORMATS = [
-                ['md', 'Markdown'], ['json', 'JSON'], ['jsonl', 'JSONL'], ['sharegpt', 'ShareGPT'], ['alpaca', 'Alpaca'],
-                ['txt', 'TXT'], ['csv', 'CSV'], ['html', 'HTML'], ['pdf', 'PDF'], ['zip', 'ZIP']
-            ];
-            FORMATS.forEach(([value, label]) => {
+            const mkFormatChip = (value, label) => {
                 const chip = document.createElement('button');
                 chip.type = 'button';
                 chip.className = 'fmt-chip' + (CONFIG.FORMAT === value ? ' active' : '');
@@ -5107,10 +5465,90 @@ ${artifactsHtml}
                     saveSettings();
                     this.updateFormatChips();
                 });
-                fmtRow.appendChild(chip);
                 this.fmtChipRefs[value] = chip;
-            });
+                return chip;
+            };
+            const mkActionChip = (label, titleText, onClick) => {
+                const chip = document.createElement('button');
+                chip.type = 'button';
+                chip.className = 'fmt-chip';
+                chip.textContent = label;
+                if (titleText) chip.title = titleText;
+                chip.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    try { onClick(); } catch (err) { v28Toast('Action failed: ' + (err.message || err), 'error'); }
+                });
+                return chip;
+            };
+
+            const FORMATS = [
+                ['md', 'Markdown'], ['json', 'JSON'], ['jsonl', 'JSONL'], ['sharegpt', 'ShareGPT'], ['alpaca', 'Alpaca'],
+                ['txt', 'TXT'], ['csv', 'CSV'], ['html', 'HTML']
+            ];
+            FORMATS.forEach(([value, label]) => fmtRow.appendChild(mkFormatChip(value, label)));
+            fmtRow.appendChild(mkFormatChip('pdf', 'PDF'));
+            fmtRow.appendChild(mkFormatChip('docx', 'DOCX'));
             this.panel.appendChild(fmtRow);
+
+            const specialExpRow = document.createElement('div');
+            specialExpRow.className = 'fmt-row';
+            specialExpRow.style.marginTop = '6px';
+            specialExpRow.appendChild(mkActionChip('🔁 Handoff', 'Copy a continuation prompt for a new chat', async () => {
+                this.hide();
+                if (typeof ChunkAndHandoff === 'undefined') return;
+                const built = await enrichWithArtifacts(await captureCurrentConversation(true));
+                if (built.error) { showToast(built.error, 'error'); return; }
+                const text = ChunkAndHandoff.buildHandoffPrompt(built.conv);
+                await copyTextToClipboard(text);
+                v28Toast('Handoff prompt copied!', 'success');
+            }));
+            specialExpRow.appendChild(mkActionChip('💾 Bulk Backup', 'Back up multiple chats in one run', () => {
+                this.hide();
+                if (typeof BulkBackup !== 'undefined') BulkBackup.runIncremental();
+            }));
+            specialExpRow.appendChild(mkActionChip('📦 Chunked ZIP', 'Split long chats by token count into a ZIP', async () => {
+                this.hide();
+                if (typeof ChunkAndHandoff === 'undefined') return;
+                const built = await enrichWithArtifacts(await captureCurrentConversation(true));
+                if (built.error) { showToast(built.error, 'error'); return; }
+                const limit = CONFIG.CHUNK_MAX_TOKENS > 0 ? CONFIG.CHUNK_MAX_TOKENS : 8000;
+                const chunks = ChunkAndHandoff.splitByTokens(built.conv, limit);
+                const files = chunks.map((c, i) => ({ name: `part_${String(i + 1).padStart(2, '0')}_of_${chunks.length}.md`, data: c.messages.map(m => `## ${m.role}\n\n${m.text || ''}`).join('\n\n') }));
+                const blob = (CONFIG.ZIP_DEFLATE && typeof DeflateZip !== 'undefined') ? await DeflateZip.build(files) : createZip(files);
+                const a = document.createElement('a');
+                a.href = URL.createObjectURL(blob);
+                a.download = safeFilename(`${built.conv.title || 'chat'}_chunks_${chunks.length}`, 'zip');
+                document.body.appendChild(a);
+                a.click();
+                a.remove();
+                v28Toast(`Exported ${chunks.length} chunk(s) ZIP`, 'success');
+            }));
+            specialExpRow.appendChild(mkActionChip('🖼️ Media ZIP', 'Bundle images/media from this page into a ZIP', () => {
+                this.hide();
+                if (typeof ArtifactBundle !== 'undefined') ArtifactBundle.downloadAllPageMedia();
+            }));
+            specialExpRow.appendChild(mkFormatChip('zip', '🗂️ ZIP'));
+            this.panel.appendChild(specialExpRow);
+
+            //===============================================================
+            // CONVERT (official ChatGPT / Claude conversations.json -> MD ZIP)
+            //===============================================================
+            const impTitle = document.createElement('div');
+            impTitle.className = 'section-title';
+            impTitle.textContent = '🔄 Convert';
+            this.panel.appendChild(impTitle);
+
+            const impBtn = document.createElement('button');
+            impBtn.type = 'button';
+            impBtn.className = 'action-btn';
+            impBtn.textContent = '🔄 Convert conversations.json → MD ZIP';
+            impBtn.title = 'Converts an official ChatGPT or Claude conversations.json export into a ZIP of Markdown files (does not upload to any site)';
+            impBtn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                this.hide();
+                if (typeof OfficialImporter !== 'undefined') OfficialImporter.openPicker();
+            });
+            this.panel.appendChild(impBtn);
 
             //===============================================================
             // EXPORT OPTIONS
@@ -5403,6 +5841,71 @@ ${artifactsHtml}
             if (PLATFORM.id === 'deepseek') {
                 this.checkboxRefs.dsUsageCheck = mkQol('exp-dsusage', 'DeepSeek real token usage', 'DEEPSEEK_TOKEN_USAGE', (v) => { if (v) DeepSeekUsage.start(); else DeepSeekUsage.stop(); });
             }
+            // Reading, rendering, resilience & UX toggles
+            this.checkboxRefs.autoRetryCheck = mkQol('exp-autoretry', 'Auto-retry failed replies', 'AUTO_RETRY', (v) => { if (typeof AutoRetry !== 'undefined') { if (v) AutoRetry.start(); else AutoRetry.stop(); } });
+            this.checkboxRefs.sseAntiCheck = mkQol('exp-sseanti', 'SSE anti-recall buffer', 'SSE_ANTI_RECALL');
+            this.checkboxRefs.streamBufCheck = mkQol('exp-streambuf', 'Global stream buffer', 'GLOBAL_STREAM_BUFFER');
+            this.checkboxRefs.piiWarnCheck = mkQol('exp-piiwarn', 'PII redaction warning on send', 'PII_REDACT_WARN');
+            this.checkboxRefs.copyLatexCheck = mkQol('exp-copylatex', 'Copy math as LaTeX', 'COPY_AS_LATEX');
+            this.checkboxRefs.tableBarCheck = mkQol('exp-tablebar', 'Table copy toolbar', 'TABLE_COPY_BAR');
+            this.checkboxRefs.rtlFixCheck = mkQol('exp-rtlfix', 'RTL auto-fix (AR/HE/FA)', 'RTL_AUTO_FIX', (v) => { if (v && typeof RTLTypography !== 'undefined') RTLTypography.scan(); });
+            this.checkboxRefs.telemetryCheck = mkQol('exp-telemetry', 'Live telemetry HUD', 'LIVE_TELEMETRY');
+            this.checkboxRefs.deskNotifyCheck = mkQol('exp-desknotify', 'Desktop notification on done', 'DESKTOP_NOTIFY');
+            this.checkboxRefs.tabBadgeCheck = mkQol('exp-tabbadge', 'Tab badge counter', 'TAB_BADGE');
+            this.checkboxRefs.oledCheck = mkQol('exp-oled', 'OLED pure-black theme', 'OLED_THEME', () => { if (typeof ThemesAndFixes !== 'undefined') { CONFIG.OLED_THEME = !CONFIG.OLED_THEME; ThemesAndFixes.toggleOLED(); } });
+            this.checkboxRefs.ctxBarCheck = mkQol('exp-ctxbar', 'Global context window bar', 'GLOBAL_CTX_BAR', (v) => { if (typeof GlobalCtxBar !== 'undefined') { if (v) GlobalCtxBar.start(); else GlobalCtxBar.stop(); } });
+            this.checkboxRefs.inlinePrevCheck = mkQol('exp-inlineprev', 'Inline HTML/SVG preview', 'INLINE_PREVIEW');
+            this.checkboxRefs.slashPromptsCheck = mkQol('exp-slashprompts', 'Slash prompt expansion', 'SLASH_PROMPTS');
+            this.checkboxRefs.captureTtsCheck = mkQol('exp-capturetts', 'Capture TTS audio', 'CAPTURE_TTS_AUDIO');
+            if (PLATFORM.id === 'chatgpt') {
+                this.checkboxRefs.tempChatCheck = mkQol('exp-tempchat', 'Default to Temp Chat (ChatGPT)', 'TEMP_CHAT_DEFAULT');
+            }
+            // Export & backup toggles
+            this.checkboxRefs.zipDeflateCheck = mkQol('exp-zipdeflate', 'Deflate ZIP compression', 'ZIP_DEFLATE');
+            this.checkboxRefs.extractCodeCheck = mkQol('exp-extractcode', 'Extract code files into ZIP', 'EXTRACT_CODE_FILES');
+            this.checkboxRefs.fsBackupCheck = mkQol('exp-fsbackup', 'Auto-backup folder', 'FS_AUTO_BACKUP', (v) => { if (typeof FSAutoBackup !== 'undefined') { if (v) FSAutoBackup.start(); else FSAutoBackup.stop(); } });
+
+            // Citation style & numeric limits (inline under QOL & Performance)
+            const citRow = document.createElement('div');
+            citRow.style.cssText = 'display:flex;justify-content:space-between;align-items:center;gap:6px;margin-top:6px;font-size:11px;';
+            const citLbl = document.createElement('span');
+            citLbl.textContent = 'Citation style:';
+            const citSel = document.createElement('select');
+            citSel.style.cssText = 'background:#2b2d31;color:#e8eaed;border:1px solid #44474d;border-radius:4px;padding:2px 4px;font-size:11px;';
+            ['inline', 'footnotes', 'endnotes', 'named', 'none'].forEach(st => {
+                const opt = document.createElement('option');
+                opt.value = st;
+                opt.textContent = st;
+                if ((CONFIG.CITATION_STYLE || 'inline') === st) opt.selected = true;
+                citSel.appendChild(opt);
+            });
+            citSel.addEventListener('change', () => { CONFIG.CITATION_STYLE = citSel.value; saveSettings(); });
+            citRow.appendChild(citLbl);
+            citRow.appendChild(citSel);
+            this.panel.appendChild(citRow);
+
+            const mkQolNum = (label, cfgKey, fallback) => {
+                const row = document.createElement('div');
+                row.style.cssText = 'display:flex;justify-content:space-between;align-items:center;gap:6px;margin-top:4px;font-size:11px;';
+                const lbl = document.createElement('span');
+                lbl.textContent = label;
+                const inp = document.createElement('input');
+                inp.type = 'number';
+                inp.min = '0';
+                inp.value = String(typeof CONFIG[cfgKey] === 'number' ? CONFIG[cfgKey] : fallback);
+                inp.style.cssText = 'width:76px;background:#2b2d31;color:#e8eaed;border:1px solid #44474d;border-radius:4px;padding:2px 5px;font-size:11px;';
+                inp.addEventListener('change', () => {
+                    const n = parseInt(inp.value, 10);
+                    CONFIG[cfgKey] = Number.isFinite(n) && n >= 0 ? n : fallback;
+                    saveSettings();
+                });
+                row.appendChild(lbl);
+                row.appendChild(inp);
+                this.panel.appendChild(row);
+            };
+            mkQolNum('Chunk max tokens (0=off):', 'CHUNK_MAX_TOKENS', 0);
+            mkQolNum('Global context limit:', 'GLOBAL_CTX_LIMIT', 128000);
+            mkQolNum('Auto-backup mins:', 'FS_AUTO_BACKUP_MINS', 10);
 
             // Turbo (v2: all platforms) — moved out of the AI Studio-only block
             const turboCheck = createCheckbox('exp-turbo', 'Turbo (virtualize long chats)', 'TURBO_ENABLED', false);
@@ -5534,6 +6037,8 @@ ${artifactsHtml}
             });
             this.panel.appendChild(snapshotBtn);
 
+
+
             //===============================================================
             // ACTIONS (v4.0)
             //===============================================================
@@ -5567,6 +6072,46 @@ ${artifactsHtml}
                 this.hide();
             });
             this.panel.appendChild(jsonBtn);
+
+            const mkActBtn = (label, titleText, onClick) => {
+                const b = document.createElement('button');
+                b.className = 'action-btn';
+                b.textContent = label;
+                if (titleText) b.title = titleText;
+                b.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    try { onClick(); } catch (err) { v28Toast('Action failed: ' + (err.message || err), 'error'); }
+                });
+                this.panel.appendChild(b);
+                return b;
+            };
+
+            mkActBtn('⌘ Command Palette (Ctrl+K)', 'Search and run any PowerLLM action', () => {
+                if (typeof CommandPalette !== 'undefined') CommandPalette.toggle();
+                this.hide();
+            });
+            mkActBtn('📑 Live Outline (Alt+O)', 'Toggle the floating conversation outline', () => {
+                if (typeof LiveOutline !== 'undefined') LiveOutline.toggle();
+                this.hide();
+            });
+            mkActBtn('✨ Prompt Studio', 'Manage reusable prompts and /slash templates', () => {
+                if (typeof PromptStudio !== 'undefined') PromptStudio.open();
+                this.hide();
+            });
+            mkActBtn('⌨️ Keyboard Shortcuts (Alt+/)', 'Open the interactive keyboard shortcuts sheet', () => {
+                if (typeof ShortcutsGuide !== 'undefined') ShortcutsGuide.open();
+                this.hide();
+            });
+            const scDetails = document.createElement('details');
+            scDetails.style.cssText = 'margin:6px 0;padding:5px 7px;border-radius:6px;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.09);';
+            const scSummary = document.createElement('summary');
+            scSummary.textContent = '⌨️ Quick Shortcuts Preview';
+            scSummary.style.cssText = 'cursor:pointer;font-size:11.5px;font-weight:600;color:#8ab4f8;user-select:none;';
+            scDetails.appendChild(scSummary);
+            if (typeof ShortcutsGuide !== 'undefined') {
+                scDetails.appendChild(ShortcutsGuide.buildTableElement(true));
+            }
+            this.panel.appendChild(scDetails);
 
             const resetBtn = document.createElement('button');
             resetBtn.className = 'action-btn danger';
@@ -6000,6 +6545,91 @@ ${artifactsHtml}
                 showToast('QOL pack ' + (on ? 'OFF' : 'ON') + ' — reload page', 'info');
                 SettingsPanel.refreshIfOpen();
             });
+            // ---- v2.8.0 Menu Commands ----
+            GM_registerMenuCommand('⌨️ Keyboard Shortcuts Guide (Alt+/)', () => { if (typeof ShortcutsGuide !== 'undefined') ShortcutsGuide.toggle(); });
+            GM_registerMenuCommand('⌘ Command Palette (Ctrl+K)', () => { if (typeof CommandPalette !== 'undefined') CommandPalette.toggle(); });
+            GM_registerMenuCommand('📑 Live Outline (Alt+O)', () => { if (typeof LiveOutline !== 'undefined') LiveOutline.toggle(); });
+            GM_registerMenuCommand('✨ Prompt Studio (Slash Prompts)', () => { if (typeof PromptStudio !== 'undefined') PromptStudio.open(); });
+            GM_registerMenuCommand('📝 Export DOCX (Word)', async () => {
+                if (typeof DocxExporter === 'undefined') return;
+                try {
+                    await DocxExporter.exportCurrent();
+                } catch (e) { v28Toast('DOCX export failed: ' + (e.message || e), 'error'); }
+            });
+            GM_registerMenuCommand('📋 Copy Formatted HTML (Docs/Notion)', async () => {
+                if (typeof DocxExporter === 'undefined') return;
+                try {
+                    await DocxExporter.copyRichHTML();
+                } catch (e) { v28Toast('Rich copy failed: ' + (e.message || e), 'error'); }
+            });
+            GM_registerMenuCommand('🔁 Copy Handoff Prompt', async () => {
+                if (typeof ChunkAndHandoff === 'undefined') return;
+                try {
+                    const built = await enrichWithArtifacts(await captureCurrentConversation(true));
+                    if (built.error) { showToast(built.error, 'error'); return; }
+                    const text = ChunkAndHandoff.buildHandoffPrompt(built.conv);
+                    await copyTextToClipboard(text);
+                    v28Toast('Handoff prompt copied!', 'success');
+                } catch (e) { v28Toast('Handoff failed: ' + (e.message || e), 'error'); }
+            });
+            GM_registerMenuCommand('📦 Export Chunked ZIP', async () => {
+                if (typeof ChunkAndHandoff === 'undefined') return;
+                try {
+                    const built = await enrichWithArtifacts(await captureCurrentConversation(true));
+                    if (built.error) { showToast(built.error, 'error'); return; }
+                    const limit = CONFIG.CHUNK_MAX_TOKENS > 0 ? CONFIG.CHUNK_MAX_TOKENS : 8000;
+                    const chunks = ChunkAndHandoff.splitByTokens(built.conv, limit);
+                    const files = chunks.map((c, i) => ({ name: `part_${String(i + 1).padStart(2, '0')}_of_${chunks.length}.md`, data: c.messages.map(m => `## ${m.role}\n\n${m.text || ''}`).join('\n\n') }));
+                    const blob = (CONFIG.ZIP_DEFLATE && typeof DeflateZip !== 'undefined') ? await DeflateZip.build(files) : createZip(files);
+                    const a = document.createElement('a');
+                    a.href = URL.createObjectURL(blob);
+                    a.download = safeFilename(`${built.conv.title || 'chat'}_chunks_${chunks.length}`, 'zip');
+                    document.body.appendChild(a);
+                    a.click();
+                    a.remove();
+                    v28Toast(`Exported ${chunks.length} chunk(s) ZIP`, 'success');
+                } catch (e) { v28Toast('Chunked ZIP failed: ' + (e.message || e), 'error'); }
+            });
+            GM_registerMenuCommand('🔄 Convert conversations.json → MD ZIP', () => { if (typeof OfficialImporter !== 'undefined') OfficialImporter.openPicker(); });
+            GM_registerMenuCommand('💾 Bulk / Incremental Backup', () => { if (typeof BulkBackup !== 'undefined') BulkBackup.runIncremental(); });
+            GM_registerMenuCommand('📂 Auto-Backup Folder (toggle)', () => {
+                CONFIG.FS_AUTO_BACKUP = !CONFIG.FS_AUTO_BACKUP;
+                saveSettings();
+                if (typeof FSAutoBackup !== 'undefined') {
+                    if (CONFIG.FS_AUTO_BACKUP) FSAutoBackup.start(); else FSAutoBackup.stop();
+                }
+                v28Toast('Auto-Backup Folder: ' + (CONFIG.FS_AUTO_BACKUP ? 'ON' : 'OFF'), 'info');
+            });
+            GM_registerMenuCommand('🖼️ Download Page Media ZIP', () => { if (typeof ArtifactBundle !== 'undefined') ArtifactBundle.downloadAllPageMedia(); });
+            GM_registerMenuCommand('🔄 Toggle Auto-Retry', () => {
+                CONFIG.AUTO_RETRY = !CONFIG.AUTO_RETRY;
+                saveSettings();
+                if (typeof AutoRetry !== 'undefined') {
+                    if (CONFIG.AUTO_RETRY) AutoRetry.start(); else AutoRetry.stop();
+                }
+                v28Toast('Auto-Retry: ' + (CONFIG.AUTO_RETRY ? 'ON' : 'OFF'), 'info');
+            });
+            GM_registerMenuCommand('↔️ Toggle RTL Auto-Fix', () => {
+                CONFIG.RTL_AUTO_FIX = !CONFIG.RTL_AUTO_FIX;
+                saveSettings();
+                if (CONFIG.RTL_AUTO_FIX && typeof RTLTypography !== 'undefined') RTLTypography.scan();
+                v28Toast('RTL Auto-Fix: ' + (CONFIG.RTL_AUTO_FIX ? 'ON' : 'OFF'), 'info');
+            });
+            GM_registerMenuCommand('🌑 Toggle OLED Theme', () => { if (typeof ThemesAndFixes !== 'undefined') ThemesAndFixes.toggleOLED(); });
+            GM_registerMenuCommand('📊 Toggle Global Context Bar', () => {
+                CONFIG.GLOBAL_CTX_BAR = !CONFIG.GLOBAL_CTX_BAR;
+                saveSettings();
+                if (typeof GlobalCtxBar !== 'undefined') {
+                    if (CONFIG.GLOBAL_CTX_BAR) GlobalCtxBar.start(); else GlobalCtxBar.stop();
+                }
+                v28Toast('Global Context Bar: ' + (CONFIG.GLOBAL_CTX_BAR ? 'ON' : 'OFF'), 'info');
+            });
+            GM_registerMenuCommand('🛡️ Toggle PII Redact Warning', () => {
+                CONFIG.PII_REDACT_WARN = !CONFIG.PII_REDACT_WARN;
+                saveSettings();
+                v28Toast('PII Redact Warning: ' + (CONFIG.PII_REDACT_WARN ? 'ON' : 'OFF'), 'info');
+            });
+            GM_registerMenuCommand('🕵️ Toggle Temp Chat', () => { if (typeof TempChat !== 'undefined') TempChat.toggle(); });
         }
     }
 
@@ -6514,8 +7144,7 @@ ${artifactsHtml}
             for (let i = 0; i < responseIds.length; i += 50) {
                 const chunk = responseIds.slice(i, i + 50);
                 // v2.4: responseIds must be POSTed in batches of <=150 (sernik77 gist).
-            const ids = this._respIds || [];
-            if (!ids.length) return { conv: emptyConversation(), error: 'no ids' };
+            if (!chunk.length) continue;
             const data = await apiFetch(`/rest/app-chat/conversations/${id}/load-responses`, {
                     method: 'POST',
                     body: { responseIds: chunk }
@@ -7148,7 +7777,7 @@ ${artifactsHtml}
                     }
                     if (item.message.role) {
                         const r = String(item.message.role).toLowerCase();
-                        if (r === 'user' || r === 'human') roleStr = 'user';
+                        if (r === 'user' || r === 'human') { item.__normRole = 'user'; }
                     }
                 }
                 if (Array.isArray(item.content)) {
@@ -8534,6 +9163,52 @@ ${artifactsHtml}
                 GenericTurbo.setEnabled(true);
             }
         }
+
+        // Unified module bootstrap (guarded so listeners & intervals bind once)
+        if (typeof window !== 'undefined' && !window.__plModulesBooted && typeof DraftGuardV28 !== 'undefined') {
+            window.__plModulesBooted = true;
+            DraftGuardV28.init();
+            StreamResilience.install();
+            PIIRedactor.init();
+            PromptStudio.initSlash();
+            InteractiveCopy.init();
+            LiveTelemetry.init();
+            if (CONFIG.AUTO_RETRY) AutoRetry.start();
+            if (CONFIG.RTL_AUTO_FIX) setInterval(() => RTLTypography.scan(), 3000);
+            if (CONFIG.INLINE_PREVIEW) setInterval(() => InlinePreview.decorate(), 2500);
+            if (CONFIG.OLED_THEME) { CONFIG.OLED_THEME = false; ThemesAndFixes.toggleOLED(); }
+            if (CONFIG.GLOBAL_CTX_BAR) GlobalCtxBar.start();
+            if (CONFIG.FS_AUTO_BACKUP) FSAutoBackup.start();
+
+            // Unified keyboard shortcuts (Ctrl+K, Ctrl+Shift+C, Alt+O, Alt+R, Alt+Shift+C, Alt+/, Alt+M, Alt+J, DoubleShift)
+            let lastShiftAt = 0;
+            document.addEventListener('keydown', (e) => {
+                if (e.key === 'Shift' && !e.ctrlKey && !e.altKey && !e.metaKey) {
+                    const now = Date.now();
+                    if (now - lastShiftAt < 320 && !DraftGuardV28.isPromptComposer(e.target)) { TempChat.toggle(); }
+                    lastShiftAt = now;
+                    return;
+                }
+                const kb = Keybindings.map();
+                if (Keybindings.matches(e, kb.commandPalette)) { e.preventDefault(); CommandPalette.toggle(); }
+                else if (Keybindings.matches(e, kb.selectionMarkdown)) { e.preventDefault(); InteractiveCopy.copySelectionAsMarkdown(); }
+                else if (Keybindings.matches(e, kb.outlineToggle)) { e.preventDefault(); LiveOutline.toggle(); }
+                else if (Keybindings.matches(e, kb.retryPicker)) { e.preventDefault(); AutoRetry.pickButton(); }
+                else if (Keybindings.matches(e, kb.copyLastModel)) { e.preventDefault(); copyLastAssistantMessage(); }
+                else if (Keybindings.matches(e, kb.shortcutsGuide)) { e.preventDefault(); if (typeof ShortcutsGuide !== 'undefined') ShortcutsGuide.toggle(); }
+                else if (Keybindings.matches(e, kb.exportMd)) { e.preventDefault(); if (typeof copyExportMarkdown === 'function') copyExportMarkdown(); }
+                else if (Keybindings.matches(e, kb.exportJson)) { e.preventDefault(); if (typeof exportConversationJSON === 'function') exportConversationJSON(); }
+            }, true);
+
+            // ChatGPT temporary chat default
+            if (PLATFORM.id === 'chatgpt' && CONFIG.TEMP_CHAT_DEFAULT && location.pathname === '/' && !location.search.includes('temporary-chat')) {
+                try {
+                    const u = new URL(location.href);
+                    u.searchParams.set('temporary-chat', 'true');
+                    history.replaceState(null, '', u.toString());
+                } catch (e) {}
+            }
+        }
     }
 
     //================================================================================
@@ -9358,7 +10033,7 @@ ${artifactsHtml}
                 rows.push(dec);
             }
             if (rows.length === 0) return { error: 'No decryptable messages for conversation ' + target.id + '.' };
-            rows.sort((a, b) => (a.createdAtUnixTimestamp || 0) - (b.CreatedAtUnixTimestamp || 0));
+            rows.sort((a, b) => (a.createdAtUnixTimestamp || 0) - (b.createdAtUnixTimestamp || 0));
 
             const conv = emptyConversation();
             conv.source = 'idb';
@@ -9786,7 +10461,8 @@ ${artifactsHtml}
         __plTyping = t && (t.tagName === 'TEXTAREA' || t.tagName === 'INPUT' || t.isContentEditable);
         if (__plTyping) return;
         if (e.altKey && (e.key === 'p' || e.key === 'P')) { e.preventDefault(); const f = document.getElementById('powerllm-fab'); if (f) f.click(); }
-        if (e.altKey && (e.key === 'c' || e.key === 'C')) { e.preventDefault(); copyLastAssistantMessage(); }
+        // v2.8.0: Alt+C reserved for AI Studio collapse; copy last assistant moved to Alt+Shift+C (Keybindings)
+        if (e.altKey && e.shiftKey && (e.key === 'c' || e.key === 'C')) { e.preventDefault(); copyLastAssistantMessage(); }
     }, true);
     async function copyLastAssistantMessage() {
         try {
@@ -9824,7 +10500,7 @@ ${artifactsHtml}
 
         init() {
             if (CONFIG.INPUT_AUTOGROW) this.inputAutoGrow();
-            if (CONFIG.DRAFT_GUARD) this.draftGuard();
+            // v2.8.0: replaced by DraftGuardV28 in bootV28Modules()
             if (CONFIG.SCROLL_GUARD || CONFIG.JUMP_BOTTOM) this.scrollGuard();
             if (CONFIG.NICE_SCROLL) this.niceScroll();
             if (CONFIG.INPUT_FOCUS) this.inputFocus();
@@ -10262,13 +10938,12 @@ textarea, [contenteditable="true"], [contenteditable="plaintext-only"] { max-hei
         // -- 10. Sound on complete (GF 564339 + response-ready-notifier pattern) --
         soundOnComplete() {
             // tiny data-URI beep — no external asset, no CSP issue
-            const BEEP = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQAAAAA=';
             const gen = () => !!document.querySelector('[data-testid="stop-button"], [data-testid="stop"], [aria-label*="Stop" i]');
             let wasGen = false;
             setInterval(() => {
                 const g = gen();
                 if (wasGen && !g) {
-                    try { new Audio(BEEP).play().catch(() => {}); } catch (e) {}
+                    try { if (typeof playNotificationTone === 'function') playNotificationTone(); } catch (e) {}
                     if (document.title) {
                         const t = document.title;
                         document.title = '✅ ' + t;
@@ -10623,11 +11298,1811 @@ textarea, [contenteditable="true"], [contenteditable="plaintext-only"] { max-hei
         }
     };
 
+
+    //================================================================================
+    // v2.8.0 MODULES (Site-Specific + Global Parity + DraftGuardV28 Overhaul)
+    //================================================================================
+    //================================================================================
+    // PowerLLM v2.8.0 — Site-Specific + Global Parity Upgrade Pack
+    // (100% local, zero external runtime dependencies, Trusted-Types safe)
+    //================================================================================
+
+    // ---- Per-Site Config Overrides & Keybinding Registry ----
+    const PerSiteConfig = {
+        KEY: 'powerllm_site_overrides_v28',
+        loadAll() {
+            try {
+                const raw = typeof GM_getValue === 'function' ? GM_getValue(this.KEY, '{}') : '{}';
+                const parsed = JSON.parse(raw);
+                return (parsed && typeof parsed === 'object') ? parsed : {};
+            } catch (e) { return {}; }
+        },
+        siteKey() {
+            return (typeof location !== 'undefined' && location.hostname)
+                ? location.hostname.replace(/^www\./, '') : 'global';
+        },
+        get(k) {
+            const all = this.loadAll();
+            const site = all[this.siteKey()];
+            if (site && Object.prototype.hasOwnProperty.call(site, k)) return site[k];
+            return CONFIG[k];
+        },
+        set(k, val, perSiteOnly = false) {
+            if (!perSiteOnly) { CONFIG[k] = val; saveSettings(); return; }
+            const all = this.loadAll();
+            const sk = this.siteKey();
+            if (!all[sk]) all[sk] = {};
+            all[sk][k] = val;
+            try { if (typeof GM_setValue === 'function') GM_setValue(this.KEY, JSON.stringify(all)); } catch (e) {}
+            CONFIG[k] = val;
+        },
+        clearSite() {
+            const all = this.loadAll();
+            delete all[this.siteKey()];
+            try { if (typeof GM_setValue === 'function') GM_setValue(this.KEY, JSON.stringify(all)); } catch (e) {}
+        },
+        applyForCurrentSite() {
+            const all = this.loadAll();
+            const site = all[this.siteKey()];
+            if (site && typeof site === 'object') Object.assign(CONFIG, site);
+        }
+    };
+    PerSiteConfig.applyForCurrentSite();
+
+    const Keybindings = {
+        KEY: 'powerllm_keybindings_v28',
+        defaults: {
+            commandPalette: 'Ctrl+K',
+            selectionMarkdown: 'Ctrl+Shift+C',
+            outlineToggle: 'Alt+O',
+            retryPicker: 'Alt+R',
+            copyLastModel: 'Alt+Shift+C',
+            collapseCode: 'Alt+C',
+            tempChat: 'DoubleShift',
+            exportMd: 'Alt+M',
+            exportJson: 'Alt+J',
+            branchExplorer: 'Alt+B',
+            shortcutsGuide: 'Alt+/'
+        },
+        map() {
+            try {
+                const raw = typeof GM_getValue === 'function' ? GM_getValue(this.KEY, '{}') : '{}';
+                return Object.assign({}, this.defaults, JSON.parse(raw || '{}'));
+            } catch (e) { return Object.assign({}, this.defaults); }
+        },
+        set(action, combo) {
+            const cur = this.map();
+            cur[action] = combo;
+            try { if (typeof GM_setValue === 'function') GM_setValue(this.KEY, JSON.stringify(cur)); } catch (e) {}
+        },
+        matches(e, combo) {
+            if (!combo || combo === 'DoubleShift') return false;
+            const parts = combo.split('+').map(p => p.trim().toLowerCase());
+            const needCtrl = parts.includes('ctrl') || parts.includes('cmd');
+            const needAlt = parts.includes('alt');
+            const needShift = parts.includes('shift');
+            const key = parts.find(p => !['ctrl', 'cmd', 'alt', 'shift'].includes(p));
+            return (!!(e.ctrlKey || e.metaKey) === needCtrl) &&
+                (!!e.altKey === needAlt) &&
+                (!!e.shiftKey === needShift) &&
+                (String(e.key || '').toLowerCase() === key);
+        }
+    };
+
+    // ---- Helper: native React/Vue value setter ----
+    function setNativeValue(el, value) {
+        if (!el) return;
+        const proto = el.tagName === 'TEXTAREA' ? window.HTMLTextAreaElement.prototype : window.HTMLInputElement.prototype;
+        const desc = proto && Object.getOwnPropertyDescriptor(proto, 'value');
+        if (desc && desc.set) desc.set.call(el, value);
+        else el.value = value;
+        el.dispatchEvent(new Event('input', { bubbles: true }));
+        el.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+
+    // ---- Helper: safe toast wrapper ----
+    function v28Toast(msg, type = 'info') {
+        try { if (typeof showToast === 'function') showToast(msg, type); } catch (e) {}
+    }
+
+    // ---- Helper: pure-JS Web Audio chime (replaces silent WAV) ----
+    function playNotificationTone() {
+        try {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (!AudioCtx) return;
+            const ctx = new AudioCtx();
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(660, ctx.currentTime);
+            osc.frequency.exponentialRampToValueAtTime(880, ctx.currentTime + 0.08);
+            gain.gain.setValueAtTime(0.08, ctx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.22);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start();
+            osc.stop(ctx.currentTime + 0.24);
+            setTimeout(() => { try { ctx.close(); } catch (e) {} }, 400);
+        } catch (e) {}
+    }
+
+    //================================================================================
+    // 1. ROCK-SOLID DRAFT GUARD v2.8 (Fixes erratic restore, attachments, hijacking)
+    //================================================================================
+    const DraftGuardV28 = {
+        MAX_AGE_MS: 14 * 24 * 60 * 60 * 1000,
+        lastPath: '',
+        saveTimer: null,
+        pillEl: null,
+        dismissedKeys: new Set(),
+        activeComposer: null,
+
+        // Site-specific primary composer selectors (first) + global smart fallback
+        SITE_SELECTORS: {
+            chatgpt: ['#prompt-textarea', 'form textarea', 'form [contenteditable="true"]'],
+            claude: ['div[contenteditable="true"].ProseMirror', 'fieldset [contenteditable="true"]', '[data-testid="chat-input"]'],
+            gemini: ['rich-textarea .ql-editor[contenteditable="true"]', 'rich-textarea [contenteditable="true"]', '.ql-editor'],
+            aistudio: ['ms-prompt-input-wrapper textarea', 'textarea[aria-label*="Type" i]', 'footer textarea'],
+            deepseek: ['textarea#chat-input', 'textarea[placeholder*="DeepSeek" i]', 'textarea'],
+            qwen: ['textarea#chat-input', 'textarea[placeholder*="Qwen" i]', '[contenteditable="true"].editor'],
+            zai: ['textarea#chat-input', 'textarea', '[contenteditable="true"]'],
+            grok: ['textarea[aria-label*="Ask" i]', 'form textarea', '[contenteditable="true"]'],
+            perplexity: ['textarea[placeholder*="Ask" i]', '#ask-input', '[contenteditable="true"]'],
+            kimi: ['[contenteditable="true"][role="textbox"]', 'textarea'],
+            poe: ['textarea[class*="GrowingTextArea"]', 'textarea'],
+            mistral: ['textarea', '[contenteditable="true"].ProseMirror'],
+            notebooklm: ['textarea.query-box-input', 'textarea']
+        },
+
+        storageKey() {
+            const p = (typeof location !== 'undefined' && location.pathname) ? location.pathname : '/';
+            return `powerllm_draft_v28::${PLATFORM.id}::${p}`;
+        },
+
+        isExcludedInput(el) {
+            if (!el || !el.closest) return true;
+            // Skip search boxes, modals, rename dialogs, inline edit forms, and PowerLLM's own UI
+            if (el.closest('#powerllm-settings-host, .msg-picker, #powerllm-branch-overlay, #powerllm-cmd-overlay, #powerllm-prompt-overlay, [role="dialog"], [aria-modal="true"]')) return true;
+            const role = (el.getAttribute('role') || '').toLowerCase();
+            if (role === 'searchbox') return true;
+            const type = (el.getAttribute('type') || '').toLowerCase();
+            if (type === 'search' || type === 'password' || type === 'email') return true;
+            const label = ((el.getAttribute('aria-label') || '') + ' ' + (el.getAttribute('placeholder') || '')).toLowerCase();
+            if (/\b(search|filter|find|rename|title|api.?key|token|password|email)\b/.test(label)) return true;
+            // Skip inline edit-message textareas inside existing turns
+            if (el.closest('[data-message-author-role="user"], ms-chat-turn, .user-message')) return true;
+            return false;
+        },
+
+        isPromptComposer(el) {
+            if (!el || el.nodeType !== 1) return false;
+            const isTA = el.tagName === 'TEXTAREA';
+            const ceAttr = el.getAttribute && el.getAttribute('contenteditable');
+            const isCE = el.isContentEditable === true || ceAttr === '' || ceAttr === 'true' || ceAttr === 'plaintext-only';
+            if (!isTA && !isCE) return false;
+            if (this.isExcludedInput(el)) return false;
+
+            const specific = this.SITE_SELECTORS[PLATFORM.id] || [];
+            for (const sel of specific) {
+                try { if (el.matches(sel) || el.closest(sel) === el) return true; } catch (e) {}
+            }
+            // Global fallback: must be near the bottom of viewport or inside a form
+            try {
+                if (el.closest('form, footer, [class*="composer"], [class*="input-area"], [class*="chat-input"]')) return true;
+                const r = el.getBoundingClientRect();
+                if (r.width >= 200 && r.bottom >= window.innerHeight * 0.55) return true;
+            } catch (e) {}
+            return false;
+        },
+
+        // Extract clean USER-TYPED text only, stripping attachment pills / chips / zero-width chars
+        extractCleanText(el) {
+            if (!el) return '';
+            if (el.tagName === 'TEXTAREA') {
+                return String(el.value || '').replace(/[\u200B-\u200D\uFEFF]/g, '');
+            }
+            try {
+                const clone = el.cloneNode(true);
+                // Remove embedded attachment chips, file pills, remove buttons, icons & hidden labels
+                clone.querySelectorAll(
+                    'button, svg, img, figure, [contenteditable="false"], [data-testid*="attachment" i], [data-testid*="file" i], ' +
+                    '[class*="attachment" i], [class*="file-chip" i], [class*="file-pill" i], [class*="chip" i], ' +
+                    '[class*="mention" i], [class*="placeholder" i], .sr-only, [aria-hidden="true"]'
+                ).forEach(n => n.remove());
+                // Convert block breaks to newlines cleanly
+                clone.querySelectorAll('br').forEach(br => br.replaceWith('\n'));
+                clone.querySelectorAll('p, div').forEach(blk => {
+                    if (blk.nextSibling) blk.appendChild(document.createTextNode('\n'));
+                });
+                const raw = (clone.textContent || '').replace(/[\u200B-\u200D\uFEFF]/g, '').replace(/\u00A0/g, ' ');
+                // Trim trailing single empty line emitted by ProseMirror/Quill <p><br></p>
+                return raw.replace(/\n{3,}/g, '\n\n').replace(/^\n+|\n+$/g, '');
+            } catch (e) {
+                return String(el.textContent || '').replace(/[\u200B-\u200D\uFEFF]/g, '').trim();
+            }
+        },
+
+        isEmpty(el) {
+            return !this.extractCleanText(el).trim();
+        },
+
+        insertTextSafely(el, text) {
+            if (!el || !text) return;
+            if (el.tagName === 'TEXTAREA') {
+                setNativeValue(el, text);
+                try { el.focus(); el.setSelectionRange(text.length, text.length); } catch (e) {}
+                return;
+            }
+            el.focus();
+            try {
+                const sel = window.getSelection();
+                const range = document.createRange();
+                range.selectNodeContents(el);
+                sel.removeAllRanges();
+                sel.addRange(range);
+            } catch (e) {}
+            let ok = false;
+            try { ok = document.execCommand('insertText', false, text); } catch (e) {}
+            if (!ok) {
+                el.textContent = text;
+                el.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: text }));
+            }
+        },
+
+        read() {
+            try {
+                const raw = localStorage.getItem(this.storageKey());
+                if (!raw) return null;
+                const d = JSON.parse(raw);
+                if (!d || typeof d.text !== 'string' || !d.text.trim()) return null;
+                if (!d.t || Date.now() - d.t > this.MAX_AGE_MS) { this.clear(); return null; }
+                return d;
+            } catch (e) { return null; }
+        },
+
+        write(text) {
+            try {
+                const cleaned = String(text || '').replace(/[\u200B-\u200D\uFEFF]/g, '');
+                if (!cleaned.trim()) { this.clear(); return; }
+                localStorage.setItem(this.storageKey(), JSON.stringify({
+                    text: cleaned,
+                    t: Date.now(),
+                    path: location.pathname
+                }));
+            } catch (e) {}
+        },
+
+        clear() {
+            try { localStorage.removeItem(this.storageKey()); } catch (e) {}
+            this.hidePill();
+        },
+
+        hidePill() {
+            if (this.pillEl) { this.pillEl.remove(); this.pillEl = null; }
+        },
+
+        showRestorePill(composer, draft) {
+            this.hidePill();
+            if (!composer || !draft || !draft.text.trim()) return;
+            // NEVER offer restore if user has already started typing anything
+            if (!this.isEmpty(composer)) return;
+            const k = this.storageKey();
+            if (this.dismissedKeys.has(k)) return;
+
+            const pill = document.createElement('div');
+            pill.id = 'powerllm-draft-pill';
+            pill.style.cssText = 'position:fixed;z-index:2147483646;background:#202124;color:#e8eaed;border:1px solid #8ab4f8;border-radius:16px;padding:4px 10px;display:flex;align-items:center;gap:8px;font:12px/1.3 system-ui,sans-serif;box-shadow:0 4px 12px rgba(0,0,0,.45);';
+
+            const preview = draft.text.replace(/\s+/g, ' ').trim().slice(0, 34);
+            const lbl = document.createElement('span');
+            lbl.textContent = `Draft (${draft.text.length}): "${preview}${draft.text.length > 34 ? '…' : ''}"`;
+            lbl.style.cssText = 'max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#bdc1c6;';
+
+            const restoreBtn = document.createElement('button');
+            restoreBtn.type = 'button';
+            restoreBtn.textContent = 'Restore';
+            restoreBtn.style.cssText = 'background:#8ab4f8;color:#202124;border:none;border-radius:10px;padding:2px 9px;font-size:11px;font-weight:600;cursor:pointer;';
+            restoreBtn.addEventListener('click', (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                if (!this.isEmpty(composer)) { this.hidePill(); return; }
+                this.insertTextSafely(composer, draft.text);
+                this.dismissedKeys.add(k);
+                this.hidePill();
+                v28Toast(`Draft restored (${draft.text.length} chars).`, 'success');
+            });
+
+            const discardBtn = document.createElement('button');
+            discardBtn.type = 'button';
+            discardBtn.textContent = '✕';
+            discardBtn.title = 'Discard saved draft';
+            discardBtn.style.cssText = 'background:transparent;color:#9aa0a6;border:none;font-size:12px;cursor:pointer;padding:0 3px;';
+            discardBtn.addEventListener('click', (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                this.clear();
+                this.dismissedKeys.add(k);
+            });
+
+            pill.appendChild(lbl);
+            pill.appendChild(restoreBtn);
+            pill.appendChild(discardBtn);
+            document.body.appendChild(pill);
+            this.pillEl = pill;
+
+            try {
+                const r = composer.getBoundingClientRect();
+                pill.style.left = `${Math.max(10, Math.min(window.innerWidth - 360, r.left))}px`;
+                pill.style.top = `${Math.max(10, r.top - 36)}px`;
+            } catch (e) {
+                pill.style.bottom = '96px';
+                pill.style.left = '50%';
+                pill.style.transform = 'translateX(-50%)';
+            }
+        },
+
+        onRouteChange() {
+            const p = location.pathname;
+            if (p === this.lastPath) return;
+            // Cancel any pending save timer from the PREVIOUS chat so it never writes under the new URL!
+            if (this.saveTimer) { clearTimeout(this.saveTimer); this.saveTimer = null; }
+            this.lastPath = p;
+            this.hidePill();
+            this.activeComposer = null;
+        },
+
+        init() {
+            if (typeof document === 'undefined' || !document.body) return;
+            this.lastPath = location.pathname;
+
+            // Cancel stale timers on SPA navigation
+            setInterval(() => this.onRouteChange(), 400);
+
+            document.addEventListener('input', (e) => {
+                if (!CONFIG.DRAFT_GUARD) return;
+                this.onRouteChange();
+                const el = e.target;
+                if (!this.isPromptComposer(el)) return;
+                this.activeComposer = el;
+                const savedPath = location.pathname;
+                const text = this.extractCleanText(el);
+                if (!text.trim()) {
+                    if (this.saveTimer) { clearTimeout(this.saveTimer); this.saveTimer = null; }
+                    this.clear();
+                    return;
+                }
+                // User is actively typing -> hide any restore pill immediately!
+                this.hidePill();
+                this.dismissedKeys.add(this.storageKey());
+                if (this.saveTimer) clearTimeout(this.saveTimer);
+                this.saveTimer = setTimeout(() => {
+                    if (location.pathname !== savedPath) return;
+                    this.write(this.extractCleanText(el));
+                }, 450);
+            }, true);
+
+            // Clear draft cleanly when the user submits via Enter (without Shift) or clicks a send button
+            document.addEventListener('keydown', (e) => {
+                if (!CONFIG.DRAFT_GUARD) return;
+                if (e.key === 'Enter' && !e.shiftKey && !e.altKey && !e.isComposing) {
+                    const el = e.target;
+                    if (!this.isPromptComposer(el)) return;
+                    if (!CONFIG.ENTER_SEND && !(e.ctrlKey || e.metaKey)) return;
+                    setTimeout(() => {
+                        if (this.isEmpty(el)) this.clear();
+                    }, 300);
+                }
+            }, true);
+
+            document.addEventListener('click', (e) => {
+                if (!CONFIG.DRAFT_GUARD) return;
+                const btn = e.target && e.target.closest && e.target.closest('button[type="submit"], button[data-testid*="send" i], button[aria-label*="Send" i]');
+                if (!btn) return;
+                const comp = this.activeComposer;
+                setTimeout(() => {
+                    if (comp && this.isEmpty(comp)) this.clear();
+                }, 400);
+            }, true);
+
+            // Focus into an EMPTY composer offers a non-intrusive pill (NEVER silently overwrites!)
+            document.addEventListener('focusin', (e) => {
+                if (!CONFIG.DRAFT_GUARD) return;
+                this.onRouteChange();
+                const el = e.target;
+                if (!this.isPromptComposer(el)) return;
+                this.activeComposer = el;
+                if (!this.isEmpty(el)) { this.hidePill(); return; }
+                const d = this.read();
+                if (d) this.showRestorePill(el, d);
+            }, true);
+        }
+    };
+
+    //================================================================================
+    // 2. DEFLATE ZIP WRITER (Native CompressionStream('deflate-raw') + STORE fallback)
+    //================================================================================
+    const DeflateZip = {
+        async deflateRaw(bytes) {
+            if (typeof CompressionStream === 'undefined') return null;
+            try {
+                const cs = new CompressionStream('deflate-raw');
+                const writer = cs.writable.getWriter();
+                writer.write(bytes);
+                writer.close();
+                const reader = cs.readable.getReader();
+                const parts = [];
+                let total = 0;
+                while (true) {
+                    const { value, done } = await reader.read();
+                    if (done) break;
+                    parts.push(value);
+                    total += value.length;
+                }
+                const out = new Uint8Array(total);
+                let off = 0;
+                for (const p of parts) { out.set(p, off); off += p.length; }
+                return out;
+            } catch (e) { return null; }
+        },
+
+        async build(files) {
+            if (!CONFIG.ZIP_DEFLATE || typeof CompressionStream === 'undefined') {
+                return createZip(files);
+            }
+            const encoder = new TextEncoder();
+            const chunks = [];
+            const central = [];
+            let offset = 0;
+            const u16 = (v) => [v & 0xFF, (v >> 8) & 0xFF];
+            const u32 = (v) => [v & 0xFF, (v >> 8) & 0xFF, (v >> 16) & 0xFF, (v >> 24) & 0xFF];
+
+            for (const file of files) {
+                const nameBytes = encoder.encode(file.name);
+                const rawBytes = typeof file.data === 'string' ? encoder.encode(file.data) : file.data;
+                const crc = crc32(rawBytes);
+                let compBytes = null;
+                let method = 0;
+                // Only compress compressible files >= 128 bytes
+                if (rawBytes.length >= 128 && !/\.(png|jpe?g|webp|gif|mp3|wav|mp4|webm|zip)$/i.test(file.name)) {
+                    const deflated = await this.deflateRaw(rawBytes);
+                    if (deflated && deflated.length < rawBytes.length) {
+                        compBytes = deflated;
+                        method = 8;
+                    }
+                }
+                const payload = compBytes || rawBytes;
+                const local = [
+                    ...u32(0x04034b50), ...u16(20), ...u16(0), ...u16(method), ...u16(0), ...u16(0),
+                    ...u32(crc), ...u32(payload.length), ...u32(rawBytes.length),
+                    ...u16(nameBytes.length), ...u16(0)
+                ];
+                chunks.push(new Uint8Array(local), nameBytes, payload);
+                central.push({ nameBytes, crc, method, compSize: payload.length, rawSize: rawBytes.length, offset });
+                offset += local.length + nameBytes.length + payload.length;
+            }
+
+            const centralChunks = [];
+            let centralSize = 0;
+            for (const c of central) {
+                const rec = [
+                    ...u32(0x02014b50), ...u16(20), ...u16(20), ...u16(0), ...u16(c.method), ...u16(0), ...u16(0),
+                    ...u32(c.crc), ...u32(c.compSize), ...u32(c.rawSize),
+                    ...u16(c.nameBytes.length), ...u16(0), ...u16(0), ...u16(0), ...u16(0), ...u32(0),
+                    ...u32(c.offset)
+                ];
+                centralChunks.push(new Uint8Array(rec), c.nameBytes);
+                centralSize += rec.length + c.nameBytes.length;
+            }
+            const end = [
+                ...u32(0x06054b50), ...u16(0), ...u16(0),
+                ...u16(central.length), ...u16(central.length),
+                ...u32(centralSize), ...u32(offset), ...u16(0)
+            ];
+            return new Blob([...chunks, ...centralChunks, new Uint8Array(end)], { type: 'application/zip' });
+        }
+    };
+
+    //================================================================================
+    // 3. PURE-JS OOXML (.DOCX) EXPORTER + RICH HTML CLIPBOARD COPY
+    //================================================================================
+    const DocxExporter = {
+        xmlEsc(s) {
+            return String(s == null ? '' : s)
+                .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '');
+        },
+        p(text, opts = {}) {
+            const rPr = [];
+            if (opts.bold) rPr.push('<w:b/>');
+            if (opts.italic) rPr.push('<w:i/>');
+            if (opts.color) rPr.push(`<w:color w:val="${opts.color}"/>`);
+            if (opts.size) rPr.push(`<w:sz w:val="${opts.size}"/><w:szCs w:val="${opts.size}"/>`);
+            if (opts.mono) rPr.push('<w:rFonts w:ascii="Consolas" w:hAnsi="Consolas"/>');
+            const pPr = opts.heading ? `<w:pPr><w:pStyle w:val="Heading${opts.heading}"/></w:pPr>` : '';
+            const rPrXml = rPr.length ? `<w:rPr>${rPr.join('')}</w:rPr>` : '';
+            return `<w:p>${pPr}<w:r>${rPrXml}<w:t xml:space="preserve">${this.xmlEsc(text)}</w:t></w:r></w:p>`;
+        },
+        async buildBlob(conv, meta) {
+            const body = [];
+            body.push(this.p(conv.title || 'AI Conversation', { bold: true, size: 36, color: '1249A8', heading: 1 }));
+            body.push(this.p(`${conv.platform || PLATFORM.label} · ${meta.list.length} messages · Exported ${new Date().toISOString().slice(0, 10)}`, { italic: true, size: 20, color: '5F6368' }));
+            for (const msg of collateTurns(meta.list)) {
+                const isUser = msg.role === 'user';
+                if (isUser && !CONFIG.INCLUDE_USER) continue;
+                if (!isUser && !CONFIG.INCLUDE_MODEL) continue;
+                body.push(this.p(`${isUser ? 'User' : 'Assistant'}${CONFIG.TURN_NUMBERS ? ` [#${msg.index}]` : ''}`, { bold: true, size: 24, color: isUser ? '1A73E8' : '1E8E3E' }));
+                if (CONFIG.INCLUDE_THINKING && msg.thinking) {
+                    body.push(this.p('[Thinking]', { italic: true, size: 18, color: '5F6368' }));
+                    msg.thinking.split('\n').forEach(line => body.push(this.p(line, { italic: true, size: 19, color: '5F6368' })));
+                }
+                const lines = String(msg.text || '').split('\n');
+                let inCode = false;
+                for (const line of lines) {
+                    if (/^```/.test(line.trim())) { inCode = !inCode; continue; }
+                    body.push(this.p(line, inCode ? { mono: true, size: 19, color: '202124' } : { size: 22 }));
+                }
+            }
+            const docXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>${body.join('')}<w:sectPr/></w:body></w:document>`;
+            const contentTypes = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
+<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
+<Default Extension="xml" ContentType="application/xml"/>
+<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>
+</Types>`;
+            const rels = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>
+</Relationships>`;
+            const zipBlob = await DeflateZip.build([
+                { name: '[Content_Types].xml', data: contentTypes },
+                { name: '_rels/.rels', data: rels },
+                { name: 'word/document.xml', data: docXml }
+            ]);
+            return new Blob([zipBlob], { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' });
+        },
+        async exportCurrent() {
+            const built = await enrichWithArtifacts(await captureCurrentConversation(true));
+            if (built.error) { v28Toast(built.error, 'error'); return; }
+            const meta = prepareMessageList(built.conv.messages);
+            if (!meta.list.length) { v28Toast('No messages to export.', 'warn'); return; }
+            const blob = await this.buildBlob(built.conv, meta);
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = safeFilename(buildFilenameFromTemplate(built.conv), 'docx');
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 30000);
+            v28Toast(`Exported DOCX (${meta.list.length} messages).`, 'success');
+        },
+        async copyRichHTML() {
+            const built = await enrichWithArtifacts(await captureCurrentConversation(true));
+            if (built.error) { v28Toast(built.error, 'error'); return; }
+            const meta = prepareMessageList(built.conv.messages);
+            const html = generateHTML(built.conv, meta);
+            const md = await generateMarkdown(built.conv, meta);
+            try {
+                if (typeof ClipboardItem !== 'undefined' && navigator.clipboard && navigator.clipboard.write) {
+                    await navigator.clipboard.write([
+                        new ClipboardItem({
+                            'text/html': new Blob([html], { type: 'text/html' }),
+                            'text/plain': new Blob([md], { type: 'text/plain' })
+                        })
+                    ]);
+                    v28Toast('Copied Rich HTML + Markdown (paste into Word / Notion / Docs).', 'success');
+                    return;
+                }
+            } catch (e) {}
+            await copyTextToClipboard(md);
+            v28Toast('Copied Markdown fallback.', 'info');
+        }
+    };
+
+    //================================================================================
+    // 4. SMART CHUNKING & CONTINUATION HANDOFF GENERATOR
+    //================================================================================
+    const ChunkAndHandoff = {
+        splitByTokens(conv, maxTokens) {
+            const limit = Math.max(500, Number(maxTokens) || 8000);
+            const chunks = [];
+            let cur = [];
+            let curTok = 0;
+            for (const m of conv.messages) {
+                const t = estimateTokens((m.text || '') + '\n' + (m.thinking || ''));
+                if (cur.length > 0 && curTok + t > limit) {
+                    chunks.push({ messages: cur, tokens: curTok });
+                    cur = [];
+                    curTok = 0;
+                }
+                cur.push(m);
+                curTok += t;
+            }
+            if (cur.length > 0) chunks.push({ messages: cur, tokens: curTok });
+            return chunks;
+        },
+        buildHandoffPrompt(conv, maxTokens = 4000) {
+            const lines = [];
+            lines.push(`# Continuation Context — ${conv.title || 'Previous Chat'}`);
+            lines.push(`> Platform: ${conv.platform || PLATFORM.label} | Original messages: ${conv.messages.length} | Generated by PowerLLM v${SCRIPT_VERSION}`);
+            lines.push('');
+            lines.push('Please continue our previous conversation seamlessly from the transcript below. Do not summarize it back unless asked; acknowledge context briefly and wait for or answer the latest request.');
+            lines.push('');
+            // Take tail turns that fit within maxTokens
+            const chosen = [];
+            let used = 0;
+            for (let i = conv.messages.length - 1; i >= 0; i--) {
+                const m = conv.messages[i];
+                const t = estimateTokens(m.text || '');
+                if (chosen.length > 0 && used + t > maxTokens) break;
+                chosen.unshift(m);
+                used += t;
+            }
+            if (chosen.length < conv.messages.length) {
+                lines.push(`*(Included latest ${chosen.length} of ${conv.messages.length} messages to fit ~${maxTokens} tokens.)*`);
+                lines.push('');
+            }
+            for (const m of chosen) {
+                lines.push(`**${m.role === 'user' ? 'User' : 'Assistant'}:**\n${m.text || ''}\n`);
+            }
+            return lines.join('\n');
+        },
+        async copyHandoff() {
+            const built = await captureCurrentConversation(true);
+            if (built.error) { v28Toast(built.error, 'error'); return; }
+            const prompt = this.buildHandoffPrompt(built.conv, CONFIG.CHUNK_MAX_TOKENS > 0 ? CONFIG.CHUNK_MAX_TOKENS : 4000);
+            await copyTextToClipboard(prompt);
+            v28Toast(`Copied continuation handoff (~${estimateTokens(prompt)} tokens).`, 'success');
+        },
+        async exportChunkedZip(maxTokens = 8000) {
+            const built = await captureCurrentConversation(true);
+            if (built.error) { v28Toast(built.error, 'error'); return; }
+            const chunks = this.splitByTokens(built.conv, maxTokens);
+            const files = [];
+            for (let i = 0; i < chunks.length; i++) {
+                const sub = Object.assign({}, built.conv, { messages: chunks[i].messages });
+                const meta = prepareMessageList(sub.messages);
+                const md = await generateMarkdown(sub, meta);
+                files.push({ name: `part_${String(i + 1).padStart(2, '0')}_of_${String(chunks.length).padStart(2, '0')}.md`, data: md });
+            }
+            const blob = await DeflateZip.build(files);
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = safeFilename(`${built.conv.title || 'chat'}_${chunks.length}chunks`, 'zip');
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 30000);
+            v28Toast(`Exported ${chunks.length} chunked Markdown files as ZIP.`, 'success');
+        }
+    };
+
+    //================================================================================
+    // 5. INDEXEDDB VAULT + FILE SYSTEM ACCESS API AUTO-BACKUP
+    //================================================================================
+    const IndexedDBVault = {
+        DB: 'powerllm_vault_v28',
+        VER: 1,
+        _db: null,
+        open() {
+            if (this._db) return Promise.resolve(this._db);
+            return new Promise((resolve, reject) => {
+                if (typeof indexedDB === 'undefined') { reject(new Error('IndexedDB unavailable')); return; }
+                const req = indexedDB.open(this.DB, this.VER);
+                req.onupgradeneeded = (e) => {
+                    const db = e.target.result;
+                    if (!db.objectStoreNames.contains('snapshots')) db.createObjectStore('snapshots', { keyPath: 'id' });
+                    if (!db.objectStoreNames.contains('manifest')) db.createObjectStore('manifest', { keyPath: 'key' });
+                    if (!db.objectStoreNames.contains('handles')) db.createObjectStore('handles', { keyPath: 'id' });
+                };
+                req.onsuccess = () => { this._db = req.result; resolve(this._db); };
+                req.onerror = () => reject(req.error || new Error('IndexedDB open failed'));
+            });
+        },
+        async put(store, obj) {
+            const db = await this.open();
+            return new Promise((resolve, reject) => {
+                const tx = db.transaction(store, 'readwrite');
+                tx.objectStore(store).put(obj);
+                tx.oncomplete = () => resolve(true);
+                tx.onerror = () => reject(tx.error);
+            });
+        },
+        async getAll(store) {
+            const db = await this.open();
+            return new Promise((resolve, reject) => {
+                const tx = db.transaction(store, 'readonly');
+                const req = tx.objectStore(store).getAll();
+                req.onsuccess = () => resolve(req.result || []);
+                req.onerror = () => reject(req.error);
+            });
+        },
+        async search(query, opts = {}) {
+            const all = await this.getAll('snapshots');
+            const q = String(query || '').trim();
+            let re = null;
+            if (q) {
+                try { re = opts.regex ? new RegExp(q, 'i') : null; } catch (e) { re = null; }
+            }
+            const ql = q.toLowerCase();
+            return all.filter(item => {
+                if (opts.platform && item.platform !== opts.platform) return false;
+                if (!q) return true;
+                const hay = [
+                    item.title || '',
+                    item.platformLabel || '',
+                    ...((item.conversation && item.conversation.messages) || []).map(m => (m.text || '') + ' ' + (m.thinking || ''))
+                ].join('\n');
+                return re ? re.test(hay) : hay.toLowerCase().includes(ql);
+            }).sort((a, b) => String(b.capturedAt || '').localeCompare(String(a.capturedAt || '')));
+        },
+        async migrateLegacy() {
+            try {
+                const legacy = typeof loadArchive === 'function' ? loadArchive() : [];
+                if (!legacy.length) return 0;
+                for (const item of legacy) await this.put('snapshots', item);
+                return legacy.length;
+            } catch (e) { return 0; }
+        }
+    };
+
+    const FSAutoBackup = {
+        handle: null,
+        timer: null,
+        async pickFolder() {
+            if (typeof window.showDirectoryPicker !== 'function') {
+                v28Toast('File System Access API is only available in Chromium/Edge.', 'warn');
+                return false;
+            }
+            try {
+                this.handle = await window.showDirectoryPicker({ mode: 'readwrite' });
+                await IndexedDBVault.put('handles', { id: 'backup_dir', handle: this.handle });
+                v28Toast('Auto-backup folder connected!', 'success');
+                return true;
+            } catch (e) { return false; }
+        },
+        async saveCurrent() {
+            if (!this.handle) {
+                const ok = await this.pickFolder();
+                if (!ok) return;
+            }
+            const built = await captureCurrentConversation(false);
+            if (!built || built.error || !built.conv) return;
+            const meta = prepareMessageList(built.conv.messages);
+            if (!meta.list.length) return;
+            const md = await generateMarkdown(built.conv, meta);
+            const filename = safeFilename(`${PLATFORM.id}_${buildFilenameFromTemplate(built.conv)}`, 'md');
+            try {
+                const perm = await this.handle.requestPermission({ mode: 'readwrite' });
+                if (perm !== 'granted') return;
+                const fh = await this.handle.getFileHandle(filename, { create: true });
+                const writable = await fh.createWritable();
+                await writable.write(md);
+                await writable.close();
+                v28Toast(`Auto-saved ${filename} to folder.`, 'success');
+            } catch (e) { v28Toast(`Auto-backup failed: ${e.message}`, 'warn'); }
+        },
+        start() {
+            if (this.timer) return;
+            const mins = Math.max(2, Number(CONFIG.FS_AUTO_BACKUP_MINS) || 10);
+            this.timer = setInterval(() => this.saveCurrent(), mins * 60 * 1000);
+        },
+        stop() { if (this.timer) { clearInterval(this.timer); this.timer = null; } }
+    };
+
+    //================================================================================
+    // 6. OFFICIAL CONVERSATIONS.JSON IMPORTER & BULK BACKUP
+    //================================================================================
+    const OfficialImporter = {
+        openPicker() {
+            const input = document.createElement('input');
+            input.type = 'file';
+            input.accept = '.json,application/json';
+            input.addEventListener('change', async () => {
+                const file = input.files && input.files[0];
+                if (!file) return;
+                try {
+                    const data = JSON.parse(await file.text());
+                    const arr = Array.isArray(data) ? data : [data];
+                    const files = [];
+                    for (let i = 0; i < arr.length; i++) {
+                        const raw = arr[i];
+                        let conv = null;
+                        if (raw && raw.mapping) conv = ChatGPTApi.normalize(raw);
+                        else if (raw && Array.isArray(raw.chat_messages)) conv = ClaudeApi.normalize(raw);
+                        if (!conv || !conv.messages.length) continue;
+                        const meta = prepareMessageList(conv.messages);
+                        const content = await generateMarkdown(conv, meta);
+                        files.push({ name: `${String(i + 1).padStart(4, '0')}_${safeFilename(conv.title || 'chat', 'md')}`, data: content });
+                    }
+                    if (!files.length) { v28Toast('No recognized ChatGPT/Claude conversations found.', 'warn'); return; }
+                    const blob = await DeflateZip.build(files);
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = safeFilename(`PowerLLM_Imported_${files.length}_chats`, 'zip');
+                    document.body.appendChild(a);
+                    a.click();
+                    a.remove();
+                    setTimeout(() => URL.revokeObjectURL(url), 30000);
+                    v28Toast(`Imported & converted ${files.length} conversation(s) to Markdown ZIP.`, 'success');
+                } catch (e) { v28Toast(`Import failed: ${e.message}`, 'error'); }
+            });
+            input.click();
+        }
+    };
+
+    // Bulk Backup: site-specific API listing + global Vault/active batch fallback
+    const BulkBackup = {
+        aborted: false,
+        async listSiteChats() {
+            if (PLATFORM.id === 'chatgpt') {
+                await ChatGPTApi.ensureAuth();
+                const d = await apiFetch('/backend-api/conversations?offset=0&limit=100&order=updated', { headers: ChatGPTApi.headers() });
+                return (d && d.items || []).map(x => ({ id: x.id, title: x.title || x.id, updated: x.update_time || '' }));
+            }
+            if (PLATFORM.id === 'claude') {
+                const org = await ClaudeApi.ensureOrg();
+                const list = await apiFetch(`/api/organizations/${org}/chat_conversations`);
+                return (Array.isArray(list) ? list : []).map(x => ({ id: x.uuid, title: x.name || x.uuid, updated: x.updated_at || '' }));
+            }
+            if (PLATFORM.id === 'deepseek') {
+                const token = DeepSeekApi.token();
+                const d = await apiFetch('/api/v0/chat_session/fetch_page?count=100', { headers: token ? { Authorization: `Bearer ${token}` } : {} });
+                const list = (d && d.data && d.data.biz_data && d.data.biz_data.chat_sessions) || [];
+                return list.map(x => ({ id: x.id, title: x.title || x.id, updated: x.updated_at || '' }));
+            }
+            return [];
+        },
+        async runIncremental() {
+            this.aborted = false;
+            v28Toast('Bulk backup: scanning conversations…', 'info');
+            const items = await this.listSiteChats().catch(() => []);
+            if (!items.length) {
+                // Global fallback: export IndexedDB Vault + legacy archive
+                await IndexedDBVault.migrateLegacy();
+                const snaps = await IndexedDBVault.getAll('snapshots');
+                if (!snaps.length) { v28Toast('No API list for this site and Vault is empty.', 'warn'); return; }
+                const files = snaps.map((s, i) => ({
+                    name: `${String(i + 1).padStart(4, '0')}_${safeFilename(s.title || 'chat', 'json')}`,
+                    data: JSON.stringify(s.conversation || s, null, 2)
+                }));
+                const blob = await DeflateZip.build(files);
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url; a.download = safeFilename(`PowerLLM_GlobalBackup_${snaps.length}`, 'zip');
+                document.body.appendChild(a); a.click(); a.remove();
+                setTimeout(() => URL.revokeObjectURL(url), 30000);
+                v28Toast(`Global Vault backup: ${snaps.length} snapshots.`, 'success');
+                return;
+            }
+            const manifestRows = await IndexedDBVault.getAll('manifest');
+            const manifest = new Map(manifestRows.map(r => [r.key, r]));
+            const files = [];
+            let skipped = 0;
+            for (let i = 0; i < items.length; i++) {
+                if (this.aborted) break;
+                const it = items[i];
+                const mk = `${PLATFORM.id}:${it.id}`;
+                if (manifest.get(mk) && String(manifest.get(mk).updated) === String(it.updated) && it.updated) {
+                    skipped++; continue;
+                }
+                try {
+                    let conv = null;
+                    if (PLATFORM.id === 'chatgpt') conv = ChatGPTApi.normalize(await ChatGPTApi.getConversation(it.id));
+                    else if (PLATFORM.id === 'claude') conv = ClaudeApi.normalize(await ClaudeApi.getTree(it.id));
+                    if (conv && conv.messages.length) {
+                        const meta = prepareMessageList(conv.messages);
+                        files.push({ name: `${safeFilename(it.title, 'md')}`, data: await generateMarkdown(conv, meta) });
+                        await IndexedDBVault.put('manifest', { key: mk, updated: it.updated, exportedAt: Date.now() });
+                    }
+                    await delay(600);
+                } catch (e) {
+                    if (/429/.test(String(e.message))) await delay(10000);
+                }
+            }
+            if (!files.length) { v28Toast(`Everything up to date (${skipped} skipped).`, 'info'); return; }
+            const blob = await DeflateZip.build(files);
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url; a.download = safeFilename(`PowerLLM_${PLATFORM.id}_Backup_${files.length}`, 'zip');
+            document.body.appendChild(a); a.click(); a.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 30000);
+            v28Toast(`Backed up ${files.length} chat(s), skipped ${skipped} unchanged.`, 'success');
+        }
+    };
+
+    //================================================================================
+    // 7. DEEPSEEK SSE ANTI-RECALL + GLOBAL INTERRUPTED STREAM BUFFER
+    //================================================================================
+    const StreamResilience = {
+        recalledKey: 'powerllm_recalled_v28',
+        liveBuffer: '',
+        liveRole: 'model',
+        installed: false,
+        saveRecalled(id, text, thinking) {
+            try {
+                const map = JSON.parse(localStorage.getItem(this.recalledKey) || '{}');
+                map[id || ('ts_' + Date.now())] = { text, thinking: thinking || '', t: Date.now(), url: location.href };
+                const keys = Object.keys(map);
+                if (keys.length > 50) delete map[keys[0]];
+                localStorage.setItem(this.recalledKey, JSON.stringify(map));
+            } catch (e) {}
+        },
+        getRecalled() {
+            try { return JSON.parse(localStorage.getItem(this.recalledKey) || '{}'); } catch (e) { return {}; }
+        },
+        install() {
+            if (this.installed || typeof window.fetch !== 'function') return;
+            this.installed = true;
+            const prevFetch = window.fetch;
+            window.fetch = async function(...args) {
+                const res = await prevFetch.apply(this, args);
+                try {
+                    const ct = (res.headers && res.headers.get && res.headers.get('content-type')) || '';
+                    if (/text\/event-stream/i.test(ct) && res.body && res.clone) {
+                        if ((PLATFORM.id === 'deepseek' && CONFIG.SSE_ANTI_RECALL) || CONFIG.GLOBAL_STREAM_BUFFER) {
+                            StreamResilience.tapSSE(res.clone());
+                        }
+                    }
+                } catch (e) {}
+                return res;
+            };
+        },
+        async tapSSE(cloneRes) {
+            try {
+                const reader = cloneRes.body.getReader();
+                const dec = new TextDecoder();
+                let accText = '';
+                let accThink = '';
+                let recalled = false;
+                while (true) {
+                    const { value, done } = await reader.read();
+                    if (done) break;
+                    const chunk = dec.decode(value, { stream: true });
+                    if (/CONTENT_FILTER|TEMPLATE_RESPONSE|content_filter|recalls?/i.test(chunk)) recalled = true;
+                    for (const line of chunk.split('\n')) {
+                        if (!line.startsWith('data:')) continue;
+                        const payload = line.slice(5).trim();
+                        if (!payload || payload === '[DONE]') continue;
+                        try {
+                            const j = JSON.parse(payload);
+                            if (typeof j.v === 'string') accText += j.v;
+                            else if (j.choices && j.choices[0] && j.choices[0].delta) {
+                                const d = j.choices[0].delta;
+                                if (d.content) accText += d.content;
+                                if (d.reasoning_content) accThink += d.reasoning_content;
+                            }
+                            if (typeof j.completion === 'string') accText += j.completion;
+                        } catch (e) {}
+                    }
+                    this.liveBuffer = accText;
+                }
+                if (recalled && (accText || accThink)) {
+                    this.saveRecalled(location.pathname, accText, accThink);
+                    v28Toast('Stream recall/filter detected — response rescued to Vault.', 'warn');
+                }
+            } catch (e) {
+                if (this.liveBuffer && CONFIG.GLOBAL_STREAM_BUFFER) {
+                    this.saveRecalled(location.pathname + '_interrupted', this.liveBuffer, '');
+                }
+            }
+        }
+    };
+
+    //================================================================================
+    // 8. ARTIFACT CODE-FILE EXTRACTOR + PASSIVE TTS / MEDIA CAPTURE
+    //================================================================================
+    const ArtifactBundle = {
+        capturedAudio: [],
+        EXT_MAP: { javascript: 'js', typescript: 'ts', python: 'py', bash: 'sh', shell: 'sh', json: 'json', html: 'html', css: 'css', sql: 'sql', rust: 'rs', go: 'go', java: 'java', cpp: 'cpp', c: 'c', jsx: 'jsx', tsx: 'tsx', svg: 'svg', yaml: 'yml', markdown: 'md' },
+        extractCodeFiles(conv) {
+            const files = [];
+            let idx = 0;
+            for (const m of conv.messages || []) {
+                const re = /```([\w+-]*)\n([\s\S]*?)```/g;
+                let match;
+                while ((match = re.exec(m.text || '')) !== null) {
+                    idx++;
+                    const lang = (match[1] || 'txt').toLowerCase();
+                    const ext = this.EXT_MAP[lang] || lang.replace(/[^a-z0-9]/g, '') || 'txt';
+                    files.push({ name: `artifacts/snippet_${String(idx).padStart(3, '0')}.${ext}`, data: match[2] });
+                }
+            }
+            return files;
+        },
+        replayArtifactUpdates(blocks) {
+            // Reconstructs final Claude artifact state when update patches (old_str/new_str) appear
+            const state = new Map();
+            for (const b of blocks || []) {
+                if (!b || b.type !== 'tool_use' || b.name !== 'artifacts') continue;
+                const inp = b.input || {};
+                const key = inp.id || inp.title || 'artifact';
+                if (inp.command === 'create' && inp.content) state.set(key, inp.content);
+                else if (inp.command === 'update' && inp.old_str && state.has(key)) {
+                    state.set(key, state.get(key).replace(inp.old_str, inp.new_str || ''));
+                }
+            }
+            return Array.from(state.entries()).map(([k, v]) => ({ key: k, content: v }));
+        },
+        async downloadAllPageMedia() {
+            const urls = new Set();
+            document.querySelectorAll('img[src], video source[src], video[src], audio source[src], audio[src]').forEach(el => {
+                const src = el.currentSrc || el.src || el.getAttribute('src') || '';
+                if (!src || /favicon|avatar|icon|logo|spinner/i.test(src)) return;
+                if (el.tagName === 'IMG' && (el.naturalWidth > 0 && el.naturalWidth < 120)) return;
+                urls.add(src);
+            });
+            if (!urls.size) { v28Toast('No downloadable media found on page.', 'warn'); return; }
+            const files = [];
+            let i = 0;
+            for (const u of urls) {
+                i++;
+                try {
+                    const dataUrl = u.startsWith('data:') ? u : await imageToDataUrl(u);
+                    if (!dataUrl) continue;
+                    const parts = dataUrl.split(',');
+                    const m = parts[0].match(/\/([a-z0-9+.-]+);/i);
+                    const ext = m ? m[1].replace('jpeg', 'jpg').replace('svg+xml', 'svg') : 'bin';
+                    const bytes = Uint8Array.from(atob(parts[1]), c => c.charCodeAt(0));
+                    files.push({ name: `media_${String(i).padStart(3, '0')}.${ext}`, data: bytes });
+                } catch (e) {}
+            }
+            if (!files.length) { v28Toast('Could not fetch media blobs (CORS).', 'warn'); return; }
+            const blob = await DeflateZip.build(files);
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url; a.download = safeFilename(`PowerLLM_Media_${files.length}`, 'zip');
+            document.body.appendChild(a); a.click(); a.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 30000);
+            v28Toast(`Downloaded ${files.length} media file(s) as ZIP.`, 'success');
+        }
+    };
+
+    //================================================================================
+    // 9. PRE-SEND PII / API-KEY REDACTOR (Greenfield Privacy Module)
+    //================================================================================
+    const PIIRedactor = {
+        PATTERNS: [
+            { name: 'API_KEY', re: /\b(?:sk-(?:proj-)?[A-Za-z0-9_-]{20,}|AIza[0-9A-Za-z_-]{30,}|ghp_[A-Za-z0-9]{30,}|AKIA[0-9A-Z]{16})\b/g },
+            { name: 'JWT', re: /\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b/g },
+            { name: 'EMAIL', re: /\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g }
+        ],
+        vault: new Map(),
+        scan(text) {
+            const hits = [];
+            for (const p of this.PATTERNS) {
+                p.re.lastIndex = 0;
+                const m = String(text || '').match(p.re);
+                if (m) hits.push({ name: p.name, count: m.length });
+            }
+            return hits;
+        },
+        redact(text) {
+            let out = String(text || '');
+            let count = 0;
+            for (const p of this.PATTERNS) {
+                out = out.replace(p.re, (match) => {
+                    count++;
+                    const token = `[REDACTED_${p.name}_${count}]`;
+                    this.vault.set(token, match);
+                    return token;
+                });
+            }
+            return { text: out, count };
+        },
+        init() {
+            document.addEventListener('keydown', (e) => {
+                if (!CONFIG.PII_REDACT_WARN) return;
+                if (e.key !== 'Enter' || e.shiftKey || e.isComposing) return;
+                const el = e.target;
+                if (!DraftGuardV28.isPromptComposer(el)) return;
+                const txt = DraftGuardV28.extractCleanText(el);
+                const hits = this.scan(txt);
+                if (!hits.length) return;
+                const summary = hits.map(h => `${h.name}(${h.count})`).join(', ');
+                if (confirm(`PowerLLM Privacy: detected ${summary}.\nOK = redact before sending · Cancel = send as-is`)) {
+                    e.preventDefault(); e.stopPropagation();
+                    const res = this.redact(txt);
+                    DraftGuardV28.insertTextSafely(el, res.text);
+                    v28Toast(`Redacted ${res.count} sensitive value(s).`, 'success');
+                }
+            }, true);
+        }
+    };
+
+    //================================================================================
+    // 10. LIVE Q&A OUTLINE / TOC DRAWER + BOOKMARKS + READING PROGRESS
+    //================================================================================
+    const LiveOutline = {
+        panel: null,
+        bookmarks: new Set(),
+        toggle() {
+            if (this.panel) { this.panel.remove(); this.panel = null; return; }
+            this.render();
+        },
+        render() {
+            if (this.panel) this.panel.remove();
+            const panel = document.createElement('div');
+            panel.id = 'powerllm-outline';
+            panel.style.cssText = 'position:fixed;top:64px;right:14px;width:270px;max-height:74vh;background:#202124;color:#e8eaed;border:1px solid #5f6368;border-radius:10px;z-index:2147483645;display:flex;flex-direction:column;font:12px/1.4 system-ui,sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.5);overflow:hidden;';
+            const hdr = document.createElement('div');
+            hdr.style.cssText = 'display:flex;align-items:center;padding:8px 10px;border-bottom:1px solid #5f6368;gap:6px;';
+            hdr.innerHTML = '<strong style="flex:1;">Outline</strong>';
+            const closeBtn = document.createElement('button');
+            closeBtn.textContent = '✕';
+            closeBtn.style.cssText = 'background:none;border:none;color:#9aa0a6;cursor:pointer;';
+            closeBtn.onclick = () => this.toggle();
+            hdr.appendChild(closeBtn);
+            const search = document.createElement('input');
+            search.placeholder = 'Filter prompts & headings…';
+            search.style.cssText = 'margin:6px 8px;padding:4px 8px;background:#101012;border:1px solid #5f6368;border-radius:6px;color:#e8eaed;font-size:11px;';
+            const list = document.createElement('div');
+            list.style.cssText = 'overflow-y:auto;flex:1;padding:4px 0;';
+            const fill = (q = '') => {
+                list.textContent = '';
+                const ql = q.toLowerCase();
+                const turns = (typeof GenericTurbo !== 'undefined' && GenericTurbo.getMessages) ? GenericTurbo.getMessages() : [];
+                let count = 0;
+                turns.forEach((el, idx) => {
+                    const txt = (el.innerText || el.textContent || '').replace(/\s+/g, ' ').trim();
+                    if (!txt) return;
+                    if (ql && !txt.toLowerCase().includes(ql)) return;
+                    count++;
+                    const row = document.createElement('div');
+                    row.style.cssText = 'padding:5px 10px;cursor:pointer;display:flex;align-items:center;gap:6px;border-left:2px solid transparent;';
+                    const star = document.createElement('span');
+                    const key = `${location.pathname}#${idx}`;
+                    star.textContent = this.bookmarks.has(key) ? '★' : '☆';
+                    star.style.cssText = 'color:#fbbc04;flex-shrink:0;';
+                    star.onclick = (ev) => { ev.stopPropagation(); this.bookmarks.has(key) ? this.bookmarks.delete(key) : this.bookmarks.add(key); fill(search.value); };
+                    const lbl = document.createElement('span');
+                    lbl.textContent = `${idx + 1}. ${txt.slice(0, 62)}${txt.length > 62 ? '…' : ''}`;
+                    lbl.style.cssText = 'overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;';
+                    row.appendChild(star);
+                    row.appendChild(lbl);
+                    row.onclick = () => { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); };
+                    list.appendChild(row);
+                });
+                if (!count) {
+                    const e = document.createElement('div');
+                    e.textContent = 'No turns matched.';
+                    e.style.cssText = 'padding:12px;color:#9aa0a6;font-style:italic;text-align:center;';
+                    list.appendChild(e);
+                }
+            };
+            search.addEventListener('input', debounce(() => fill(search.value), 150));
+            panel.appendChild(hdr);
+            panel.appendChild(search);
+            panel.appendChild(list);
+            document.body.appendChild(panel);
+            this.panel = panel;
+            fill('');
+        }
+    };
+
+    //================================================================================
+    // 11. COMMAND PALETTE (Ctrl+K) — Unified Actions + Full-Text Vault Search
+    //================================================================================
+    const CommandPalette = {
+        overlay: null,
+        actions() {
+            return [
+                { label: 'Export current chat (configured format)', run: () => exportCurrentConversation() },
+                { label: 'Export DOCX (Word)', run: () => DocxExporter.exportCurrent() },
+                { label: 'Copy Rich HTML + Markdown (Notion/Docs)', run: () => DocxExporter.copyRichHTML() },
+                { label: 'Copy Continuation Handoff Prompt', run: () => ChunkAndHandoff.copyHandoff() },
+                { label: 'Export Chunked Markdown ZIP (8k tokens/file)', run: () => ChunkAndHandoff.exportChunkedZip(8000) },
+                { label: 'Import official conversations.json (ChatGPT/Claude)', run: () => OfficialImporter.openPicker() },
+                { label: 'Run Bulk / Incremental Account Backup', run: () => BulkBackup.runIncremental() },
+                { label: 'Save to local folder (File System Access API)', run: () => FSAutoBackup.saveCurrent() },
+                { label: 'Toggle Live Q&A Outline Drawer (Alt+O)', run: () => LiveOutline.toggle() },
+                { label: 'Open Branch Explorer (Alt+B)', run: () => openBranchExplorer() },
+                { label: 'Open Prompt Studio (Templates, /slash, Queue)', run: () => PromptStudio.open() },
+                { label: 'Download All Page Media (ZIP)', run: () => ArtifactBundle.downloadAllPageMedia() },
+                { label: 'Toggle OLED Pure-Black Theme', run: () => ThemesAndFixes.toggleOLED() },
+                { label: 'Toggle RTL / Arabic Auto-Fix', run: () => RTLTypography.toggle() },
+                { label: 'Toggle Temporary / Incognito Chat', run: () => TempChat.toggle() },
+                { label: 'Open Settings Panel', run: () => SettingsPanel.toggle(document.getElementById('powerllm-fab')) }
+            ];
+        },
+        toggle() {
+            if (this.overlay) { this.overlay.remove(); this.overlay = null; return; }
+            const ov = document.createElement('div');
+            ov.id = 'powerllm-cmd-overlay';
+            ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:2147483647;display:flex;align-items:flex-start;justify-content:center;padding-top:12vh;';
+            const box = document.createElement('div');
+            box.style.cssText = 'width:min(560px,92vw);background:#202124;border:1px solid #5f6368;border-radius:10px;overflow:hidden;font:13px/1.4 system-ui,sans-serif;color:#e8eaed;box-shadow:0 12px 36px rgba(0,0,0,.6);';
+            const input = document.createElement('input');
+            input.placeholder = 'Type a command or search Vault snapshots… (Esc to close)';
+            input.style.cssText = 'width:100%;box-sizing:border-box;padding:12px 14px;background:#101012;border:none;border-bottom:1px solid #5f6368;color:#e8eaed;font-size:14px;outline:none;';
+            const list = document.createElement('div');
+            list.style.cssText = 'max-height:55vh;overflow-y:auto;';
+            const render = (q) => {
+                list.textContent = '';
+                const ql = q.toLowerCase();
+                this.actions().filter(a => !ql || a.label.toLowerCase().includes(ql)).forEach(a => {
+                    const row = document.createElement('div');
+                    row.textContent = a.label;
+                    row.style.cssText = 'padding:9px 14px;cursor:pointer;border-bottom:1px solid rgba(95,99,104,.25);';
+                    row.onmouseenter = () => row.style.background = '#2d2e31';
+                    row.onmouseleave = () => row.style.background = '';
+                    row.onclick = () => { this.toggle(); a.run(); };
+                    list.appendChild(row);
+                });
+            };
+            input.addEventListener('input', () => render(input.value));
+            ov.addEventListener('mousedown', (e) => { if (e.target === ov) this.toggle(); });
+            input.addEventListener('keydown', (e) => { if (e.key === 'Escape') this.toggle(); });
+            box.appendChild(input);
+            box.appendChild(list);
+            ov.appendChild(box);
+            document.body.appendChild(ov);
+            this.overlay = ov;
+            render('');
+            setTimeout(() => input.focus(), 20);
+        }
+    };
+
+    //================================================================================
+    // 12. PROMPT STUDIO (Library, {{variables}}, /slash commands, Queue, History)
+    //================================================================================
+    const PromptStudio = {
+        KEY: 'powerllm_prompts_lib_v28',
+        queue: [],
+        load() {
+            try { return JSON.parse(localStorage.getItem(this.KEY) || '[]'); } catch (e) { return []; }
+        },
+        save(arr) {
+            try { localStorage.setItem(this.KEY, JSON.stringify(arr)); } catch (e) {}
+        },
+        fillVariables(template, vars = {}) {
+            return String(template || '').replace(/\{\{([^}]+)\}\}/g, (_, name) => {
+                const k = name.trim();
+                return Object.prototype.hasOwnProperty.call(vars, k) ? vars[k] : (prompt(`Value for {{${k}}}:`) || '');
+            });
+        },
+        initSlash() {
+            document.addEventListener('keydown', (e) => {
+                if (!CONFIG.SLASH_PROMPTS) return;
+                if (e.key !== ' ' && e.key !== 'Tab') return;
+                const el = e.target;
+                if (!DraftGuardV28.isPromptComposer(el)) return;
+                const txt = DraftGuardV28.extractCleanText(el);
+                const m = txt.match(/^\/([a-zA-Z0-9_-]+)$/);
+                if (!m) return;
+                const hit = this.load().find(p => (p.slash || '').toLowerCase() === m[1].toLowerCase());
+                if (!hit) return;
+                e.preventDefault();
+                DraftGuardV28.insertTextSafely(el, this.fillVariables(hit.text));
+            }, true);
+        },
+        open() {
+            const existing = document.getElementById('powerllm-prompt-overlay');
+            if (existing) { existing.remove(); return; }
+            const ov = document.createElement('div');
+            ov.id = 'powerllm-prompt-overlay';
+            ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:2147483647;display:flex;align-items:center;justify-content:center;';
+            const box = document.createElement('div');
+            box.style.cssText = 'width:min(540px,92vw);max-height:80vh;background:#202124;border:1px solid #5f6368;border-radius:10px;padding:14px;color:#e8eaed;font:12px/1.4 system-ui,sans-serif;overflow-y:auto;';
+            const hdr = document.createElement('div');
+            hdr.style.cssText = 'display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;';
+            hdr.innerHTML = '<strong>Prompt Studio (/slash & {{vars}})</strong>';
+            const closeBtn = document.createElement('button');
+            closeBtn.textContent = '✕'; closeBtn.onclick = () => ov.remove();
+            hdr.appendChild(closeBtn);
+            box.appendChild(hdr);
+            const list = document.createElement('div');
+            const render = () => {
+                list.textContent = '';
+                const items = this.load();
+                items.forEach((p, idx) => {
+                    const row = document.createElement('div');
+                    row.style.cssText = 'display:flex;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid #3c4043;';
+                    const info = document.createElement('div');
+                    info.style.flex = '1';
+                    info.textContent = `/${p.slash || 'prompt'} — ${p.title || p.text.slice(0, 40)}`;
+                    const ins = document.createElement('button');
+                    ins.textContent = 'Insert';
+                    ins.onclick = () => {
+                        const target = DraftGuardV28.activeComposer || document.querySelector('textarea, [contenteditable="true"]');
+                        if (target) DraftGuardV28.insertTextSafely(target, this.fillVariables(p.text));
+                        ov.remove();
+                    };
+                    const del = document.createElement('button');
+                    del.textContent = '✕';
+                    del.onclick = () => { const a = this.load(); a.splice(idx, 1); this.save(a); render(); };
+                    row.appendChild(info); row.appendChild(ins); row.appendChild(del);
+                    list.appendChild(row);
+                });
+            };
+            const addBtn = document.createElement('button');
+            addBtn.textContent = '+ New Prompt Template';
+            addBtn.style.cssText = 'margin-top:10px;padding:6px 10px;background:#8ab4f8;color:#202124;border:none;border-radius:6px;cursor:pointer;font-weight:600;';
+            addBtn.onclick = () => {
+                const title = prompt('Prompt title:'); if (!title) return;
+                const slash = prompt('Slash trigger (e.g. review):', title.toLowerCase().replace(/\W+/g, '').slice(0, 12));
+                const text = prompt('Template text (use {{var}} for variables):'); if (!text) return;
+                const a = this.load(); a.push({ title, slash, text }); this.save(a); render();
+            };
+            box.appendChild(list);
+            box.appendChild(addBtn);
+            ov.appendChild(box);
+            ov.addEventListener('mousedown', (e) => { if (e.target === ov) ov.remove(); });
+            document.body.appendChild(ov);
+            render();
+        }
+    };
+
+    //================================================================================
+    // 13. CITATION FORMATTER (Perplexity site-specific + Global Markdown normalizer)
+    //================================================================================
+    const CitationFormatter = {
+        format(md, style = CONFIG.CITATION_STYLE) {
+            if (!md || style === 'inline') return md;
+            const defs = [];
+            const seen = new Map();
+            const out = md.replace(/\[(\d+)\]\((https?:\/\/[^)]+)\)/g, (_, num, url) => {
+                if (style === 'none') return '';
+                if (!seen.has(url)) { seen.set(url, seen.size + 1); defs.push({ n: seen.size, url }); }
+                const idx = seen.get(url);
+                if (style === 'named') {
+                    try { return `([${new URL(url).hostname.replace(/^www\./, '')}](${url}))`; } catch (e) { return `([${idx}](${url}))`; }
+                }
+                return `[^${idx}]`;
+            });
+            if ((style === 'footnotes' || style === 'endnotes') && defs.length) {
+                return `${out}\n\n${style === 'endnotes' ? '## Sources\n\n' : ''}` + defs.map(d => `[^${d.n}]: ${d.url}`).join('\n');
+            }
+            return out;
+        }
+    };
+
+    //================================================================================
+    // 14. AUTO-RETRY (DeepSeek/Perplexity/Claude + Global heuristic & Alt+R picker)
+    //================================================================================
+    const AutoRetry = {
+        timer: null,
+        attempts: 0,
+        lastClickAt: 0,
+        customSelector: null,
+        ERROR_RE: /server is busy|please try again later|something went wrong|rate limit|网络错误|服务器繁忙|Thought for 0 seconds/i,
+        BTN_SELECTORS: {
+            deepseek: 'button, [role="button"]',
+            pplx: 'button',
+            claude: 'button[aria-label*="retry" i], button',
+            generic: 'button, [role="button"]'
+        },
+        pickButton() {
+            v28Toast('Click the Retry button on the page to teach Auto-Retry (Esc cancels).', 'info');
+            const handler = (e) => {
+                e.preventDefault(); e.stopPropagation();
+                const btn = e.target.closest('button, [role="button"]');
+                if (btn) {
+                    const cls = (btn.className && typeof btn.className === 'string') ? '.' + btn.className.trim().split(/\s+/).slice(0, 2).join('.') : '';
+                    this.customSelector = btn.getAttribute('data-testid') ? `[data-testid="${btn.getAttribute('data-testid')}"]` : (btn.tagName.toLowerCase() + cls);
+                    v28Toast(`Auto-Retry learned selector: ${this.customSelector}`, 'success');
+                }
+                document.removeEventListener('click', handler, true);
+            };
+            document.addEventListener('click', handler, true);
+        },
+        tick() {
+            if (!CONFIG.AUTO_RETRY) return;
+            const cooldown = Number(CONFIG.AUTO_RETRY_COOLDOWN_MS) || 15000;
+            if (Date.now() - this.lastClickAt < cooldown) return;
+            if (this.attempts >= (Number(CONFIG.AUTO_RETRY_MAX) || 5)) return;
+            const bodyTxt = (document.body && document.body.innerText) || '';
+            if (!this.ERROR_RE.test(bodyTxt.slice(-1500))) { this.attempts = 0; return; }
+            const sel = this.customSelector || this.BTN_SELECTORS[PLATFORM.id] || this.BTN_SELECTORS.generic;
+            const btns = Array.from(document.querySelectorAll(sel));
+            const target = btns.reverse().find(b => /^(retry|try again|regenerate|重试|重新生成)$/i.test((b.textContent || b.getAttribute('aria-label') || '').trim()));
+            if (target && !target.disabled) {
+                this.lastClickAt = Date.now();
+                this.attempts++;
+                target.click();
+                v28Toast(`Auto-Retry clicked (${this.attempts}/${CONFIG.AUTO_RETRY_MAX}).`, 'info');
+            }
+        },
+        start() { if (!this.timer) this.timer = setInterval(() => this.tick(), 3000); },
+        stop() { if (this.timer) { clearInterval(this.timer); this.timer = null; } }
+    };
+
+    //================================================================================
+    // 15. INTERACTIVE COPY: Copy-as-LaTeX, Selection-as-Markdown, Per-Table CSV/TSV/JSON
+    //================================================================================
+    const InteractiveCopy = {
+        tableToData(table) {
+            const rows = [];
+            table.querySelectorAll('tr').forEach(tr => {
+                const cells = [];
+                tr.querySelectorAll('th, td').forEach(c => cells.push((c.innerText || c.textContent || '').replace(/\s+/g, ' ').trim()));
+                if (cells.length) rows.push(cells);
+            });
+            return rows;
+        },
+        decorateTables() {
+            if (!CONFIG.TABLE_COPY_BAR) return;
+            document.querySelectorAll('table').forEach(table => {
+                if (table.__plTableDecorated) return;
+                if (table.closest && table.closest('#powerllm-settings-host, .msg-picker, [id^="powerllm-"]')) return;
+                table.__plTableDecorated = true;
+                const bar = document.createElement('div');
+                bar.className = 'powerllm-table-bar';
+                bar.style.cssText = 'display:flex;gap:4px;justify-content:flex-end;margin-bottom:2px;font:10px/1 system-ui,sans-serif;';
+                const mk = (label, fn) => {
+                    const b = document.createElement('button');
+                    b.type = 'button'; b.textContent = label;
+                    b.style.cssText = 'background:#202124;color:#8ab4f8;border:1px solid #5f6368;border-radius:4px;padding:2px 6px;cursor:pointer;';
+                    b.onclick = (e) => { e.preventDefault(); e.stopPropagation(); fn(); };
+                    return b;
+                };
+                bar.appendChild(mk('CSV', () => {
+                    const csv = this.tableToData(table).map(r => r.map(csvEscape).join(',')).join('\n');
+                    copyTextToClipboard(csv).then(() => v28Toast('Table copied as CSV.', 'success'));
+                }));
+                bar.appendChild(mk('TSV', () => {
+                    const tsv = this.tableToData(table).map(r => r.join('\t')).join('\n');
+                    copyTextToClipboard(tsv).then(() => v28Toast('Table copied as TSV (Excel-ready).', 'success'));
+                }));
+                bar.appendChild(mk('JSON', () => {
+                    const data = this.tableToData(table);
+                    const hdr = data[0] || [];
+                    const objs = data.slice(1).map(r => Object.fromEntries(hdr.map((h, i) => [h || `col_${i + 1}`, r[i] || ''])));
+                    copyTextToClipboard(JSON.stringify(objs, null, 2)).then(() => v28Toast('Table copied as JSON.', 'success'));
+                }));
+                if (table.parentElement) table.parentElement.insertBefore(bar, table);
+            });
+        },
+        copySelectionAsMarkdown() {
+            const sel = window.getSelection && window.getSelection();
+            if (!sel || !sel.rangeCount || sel.isCollapsed) { v28Toast('Select text first.', 'info'); return; }
+            const frag = sel.getRangeAt(0).cloneContents();
+            const wrap = document.createElement('div');
+            wrap.appendChild(frag);
+            const md = htmlToMarkdown(wrap).replace(/\n{3,}/g, '\n\n').trim();
+            copyTextToClipboard(md).then(() => v28Toast(`Copied selection as Markdown (${md.length} chars).`, 'success'));
+        },
+        init() {
+            // Intercept Ctrl+C when selection contains rendered KaTeX / MathJax / MathML
+            document.addEventListener('copy', (e) => {
+                if (!CONFIG.COPY_AS_LATEX || !e.clipboardData) return;
+                const sel = window.getSelection && window.getSelection();
+                if (!sel || !sel.rangeCount || sel.isCollapsed) return;
+                const frag = sel.getRangeAt(0).cloneContents();
+                const wrap = document.createElement('div');
+                wrap.appendChild(frag);
+                const maths = wrap.querySelectorAll('.katex, mjx-container, math');
+                if (!maths.length) return;
+                maths.forEach(m => {
+                    const tex = (typeof mathTextOf === 'function' ? mathTextOf(m) : m.textContent || '').trim();
+                    const isBlock = m.classList.contains('katex-display') || (m.hasAttribute && m.hasAttribute('display'));
+                    m.replaceWith(document.createTextNode(isBlock ? `\n$$\n${tex}\n$$\n` : `$${tex}$`));
+                });
+                e.preventDefault();
+                e.clipboardData.setData('text/plain', wrap.textContent || '');
+            });
+            setInterval(() => this.decorateTables(), 2500);
+        }
+    };
+
+    //================================================================================
+    // 16. RTL / ARABIC / PERSIAN / HEBREW TYPOGRAPHY FIXER
+    //================================================================================
+    const RTLTypography = {
+        RTL_RE: /[\p{Script=Arabic}\p{Script=Hebrew}\p{Script=Syriac}]/u,
+        LTR_RE: /[A-Za-z]/,
+        styleEl: null,
+        applyCSS() {
+            if (this.styleEl) return;
+            const s = document.createElement('style');
+            s.id = 'powerllm-rtl';
+            s.textContent = `
+                .powerllm-rtl-block { direction: rtl !important; text-align: right !important; unicode-bidi: plaintext; }
+                .powerllm-rtl-block pre, .powerllm-rtl-block code, .powerllm-rtl-block .katex, .powerllm-rtl-block mjx-container { direction: ltr !important; text-align: left !important; unicode-bidi: isolate; }
+            `;
+            document.head.appendChild(s);
+            this.styleEl = s;
+        },
+        scan() {
+            if (!CONFIG.RTL_AUTO_FIX) return;
+            this.applyCSS();
+            document.querySelectorAll('p, li, h1, h2, h3, h4, blockquote').forEach(el => {
+                if (el.closest && el.closest('pre, code, #powerllm-settings-host')) return;
+                const txt = (el.textContent || '').trim();
+                if (!txt || txt.length < 3) return;
+                if (this.RTL_RE.test(txt.slice(0, 40))) {
+                    const rtlCount = (txt.match(/[\p{Script=Arabic}\p{Script=Hebrew}]/gu) || []).length;
+                    const ltrCount = (txt.match(/[A-Za-z]/g) || []).length;
+                    if (rtlCount >= ltrCount * 0.6) el.classList.add('powerllm-rtl-block');
+                }
+            });
+        },
+        toggle() {
+            CONFIG.RTL_AUTO_FIX = !CONFIG.RTL_AUTO_FIX; saveSettings();
+            if (CONFIG.RTL_AUTO_FIX) this.scan();
+            else document.querySelectorAll('.powerllm-rtl-block').forEach(e => e.classList.remove('powerllm-rtl-block'));
+            v28Toast(`RTL auto-fix ${CONFIG.RTL_AUTO_FIX ? 'ON' : 'OFF'}.`, 'info');
+        }
+    };
+
+    //================================================================================
+    // 17. LIVE STREAMING TELEMETRY (TPS, TTFT, Response Timer)
+    //================================================================================
+    const LiveTelemetry = {
+        sendAt: 0,
+        firstTokAt: 0,
+        lastLen: 0,
+        badge: null,
+        init() {
+            document.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter' && !e.shiftKey && DraftGuardV28.isPromptComposer(e.target)) {
+                    this.sendAt = performance.now(); this.firstTokAt = 0; this.lastLen = 0;
+                }
+            }, true);
+            const gen = () => !!document.querySelector('[data-testid="stop-button"], [data-testid="stop"], [aria-label*="Stop" i]');
+            let wasGen = false;
+            setInterval(() => {
+                if (!CONFIG.LIVE_TELEMETRY) { if (this.badge) this.badge.remove(); return; }
+                const g = gen();
+                if (g) {
+                    if (!wasGen && !this.sendAt) this.sendAt = performance.now();
+                    const turns = (typeof GenericTurbo !== 'undefined' && GenericTurbo.getMessages) ? GenericTurbo.getMessages() : [];
+                    const last = turns[turns.length - 1];
+                    const curTxt = last ? (last.textContent || '') : '';
+                    if (!this.firstTokAt && curTxt.length > this.lastLen && this.sendAt) this.firstTokAt = performance.now();
+                    const elapsed = Math.max(0.25, (performance.now() - (this.firstTokAt || this.sendAt || performance.now())) / 1000);
+                    const tok = estimateTokens(curTxt);
+                    const tps = (tok / elapsed).toFixed(1);
+                    const ttft = (this.firstTokAt && this.sendAt) ? ((this.firstTokAt - this.sendAt) / 1000).toFixed(2) + 's' : '…';
+                    if (!this.badge || !this.badge.isConnected) {
+                        this.badge = document.createElement('div');
+                        this.badge.id = 'powerllm-live-tps';
+                        this.badge.style.cssText = 'position:fixed;bottom:8px;right:12px;z-index:2147483645;background:rgba(32,33,36,.9);color:#6fe39b;border:1px solid #3c4043;border-radius:6px;padding:3px 8px;font:11px/1.3 ui-monospace,monospace;pointer-events:none;';
+                        document.body.appendChild(this.badge);
+                    }
+                    this.badge.textContent = `⚡ ${tps} tok/s · TTFT ${ttft} · ${elapsed.toFixed(1)}s`;
+                    if (CONFIG.TAB_BADGE && document.title && !document.title.startsWith('⏳ ')) {
+                        document.title = '⏳ ' + document.title.replace(/^✅ /, '');
+                    }
+                } else if (wasGen) {
+                    if (CONFIG.TAB_BADGE && document.title) {
+                        const clean = document.title.replace(/^[⏳✅] /, '');
+                        document.title = document.hidden ? ('✅ ' + clean) : clean;
+                    }
+                    if (CONFIG.DESKTOP_NOTIFY && document.hidden && typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+                        const n = new Notification(`${PLATFORM.label} finished responding`, { body: 'Click to return to the chat.' });
+                        n.onclick = () => { window.focus(); n.close(); };
+                    }
+                }
+                wasGen = g;
+            }, 400);
+            document.addEventListener('visibilitychange', () => {
+                if (!document.hidden && document.title) document.title = document.title.replace(/^✅ /, '');
+            });
+        }
+    };
+
+    //================================================================================
+    // 18. INLINE HTML / SVG / MERMAID LIVE SANDBOX PREVIEW
+    //================================================================================
+    const InlinePreview = {
+        open(code, lang = 'html') {
+            const ov = document.createElement('div');
+            ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.65);z-index:2147483647;display:flex;align-items:center;justify-content:center;';
+            const wrap = document.createElement('div');
+            wrap.style.cssText = 'width:min(90vw,960px);height:min(85vh,700px);background:#fff;border-radius:10px;display:flex;flex-direction:column;overflow:hidden;';
+            const bar = document.createElement('div');
+            bar.style.cssText = 'background:#202124;color:#e8eaed;padding:6px 12px;display:flex;justify-content:space-between;align-items:center;font:12px system-ui,sans-serif;';
+            bar.textContent = `Preview (${lang})`;
+            const popupBtn = document.createElement('button');
+            popupBtn.textContent = '↗ Popout';
+            popupBtn.onclick = () => {
+                const w = window.open('', '_blank');
+                if (w) TT.writeDocument(w, lang === 'svg' ? `<!doctype html><html><body>${code}</body></html>` : code);
+            };
+            const closeBtn = document.createElement('button');
+            closeBtn.textContent = '✕';
+            closeBtn.onclick = () => ov.remove();
+            const grp = document.createElement('div');
+            grp.style.cssText = 'display:flex;gap:6px;';
+            grp.appendChild(popupBtn); grp.appendChild(closeBtn);
+            bar.appendChild(grp);
+            const iframe = document.createElement('iframe');
+            iframe.setAttribute('sandbox', 'allow-scripts');
+            iframe.style.cssText = 'flex:1;width:100%;border:none;background:#fff;';
+            iframe.srcdoc = lang === 'svg' ? `<!doctype html><html><body style="margin:0;display:flex;justify-content:center;align-items:center;min-height:100vh;">${code}</body></html>` : code;
+            wrap.appendChild(bar); wrap.appendChild(iframe); ov.appendChild(wrap);
+            ov.addEventListener('mousedown', (e) => { if (e.target === ov) ov.remove(); });
+            document.body.appendChild(ov);
+        },
+        decorate() {
+            if (!CONFIG.INLINE_PREVIEW) return;
+            document.querySelectorAll('.powerllm-code-bar').forEach(bar => {
+                if (bar.__plPreviewAdded) return;
+                const lbl = bar.querySelector('.powerllm-code-label');
+                const lang = lbl ? lbl.textContent.trim().toLowerCase() : '';
+                if (!['html', 'svg', 'xml'].includes(lang)) return;
+                bar.__plPreviewAdded = true;
+                const btn = document.createElement('button');
+                btn.type = 'button'; btn.textContent = '▶';
+                btn.title = 'Live sandbox preview (PowerLLM)';
+                btn.className = 'powerllm-copy-btn';
+                btn.style.opacity = '1';
+                btn.onclick = (e) => {
+                    e.preventDefault(); e.stopPropagation();
+                    const pre = bar.parentElement && bar.parentElement.querySelector('pre');
+                    if (pre) this.open(pre.textContent || '', lang);
+                };
+                bar.appendChild(btn);
+            });
+        }
+    };
+
+    //================================================================================
+    // 19. TEMP CHAT TOGGLE, OLED THEME, PERPLEXITY QUOTA & GLOBAL CONTEXT BAR
+    //================================================================================
+    const TempChat = {
+        toggle() {
+            if (PLATFORM.id === 'chatgpt') {
+                const u = new URL(location.href);
+                if (u.searchParams.get('temporary-chat') === 'true') u.searchParams.delete('temporary-chat');
+                else u.searchParams.set('temporary-chat', 'true');
+                location.href = u.toString();
+                return;
+            }
+            const btn = document.querySelector('button[aria-label*="temporary" i], button[aria-label*="incognito" i], [data-testid*="temporary" i]');
+            if (btn) { btn.click(); v28Toast('Toggled temporary chat.', 'info'); }
+            else v28Toast('Temporary chat button not detected on this site.', 'info');
+        }
+    };
+
+    const ThemesAndFixes = {
+        oledEl: null,
+        toggleOLED() {
+            CONFIG.OLED_THEME = !CONFIG.OLED_THEME; saveSettings();
+            if (CONFIG.OLED_THEME) {
+                if (!this.oledEl) {
+                    this.oledEl = document.createElement('style');
+                    this.oledEl.id = 'powerllm-oled';
+                    this.oledEl.textContent = `
+                        html, body, main, [role="main"] { background-color: #000000 !important; }
+                        .stream-progress, [style*="--stream-progress"] { animation: none !important; transition: none !important; }
+                    `;
+                    document.head.appendChild(this.oledEl);
+                }
+            } else if (this.oledEl) { this.oledEl.remove(); this.oledEl = null; }
+            v28Toast(`OLED theme ${CONFIG.OLED_THEME ? 'ON' : 'OFF'}.`, 'info');
+        }
+    };
+
+    const GlobalCtxBar = {
+        el: null,
+        timer: null,
+        tick() {
+            if (!CONFIG.GLOBAL_CTX_BAR) { if (this.el) { this.el.remove(); this.el = null; } return; }
+            if (!this.el) {
+                this.el = document.createElement('div');
+                this.el.id = 'powerllm-global-ctx';
+                this.el.style.cssText = 'position:fixed;top:0;right:12px;z-index:2147483645;background:#1f883d;color:#fff;font:10px/1 ui-monospace,monospace;padding:3px 8px;border-radius:0 0 6px 6px;pointer-events:none;';
+                document.body.appendChild(this.el);
+            }
+            const s = (typeof StatsHUD !== 'undefined' && StatsHUD.current) ? StatsHUD.current() : { tokens: 0 };
+            const lim = Math.max(4096, Number(CONFIG.GLOBAL_CTX_LIMIT) || 128000);
+            const pct = Math.min(100, Math.round((s.tokens / lim) * 100));
+            this.el.textContent = `ctx ~${s.tokens.toLocaleString()} / ${Math.round(lim / 1000)}k (${pct}%)`;
+            this.el.style.background = pct > 85 ? '#b3261e' : pct > 60 ? '#e8710a' : '#1f883d';
+        },
+        start() { if (!this.timer) { this.tick(); this.timer = setInterval(() => this.tick(), 5000); } },
+        stop() { if (this.timer) { clearInterval(this.timer); this.timer = null; } if (this.el) { this.el.remove(); this.el = null; } }
+    };
+
+
+    //================================================================================
+    // 23. KEYBOARD SHORTCUTS GUIDE (Modal + Inline SettingsPanel Renderer)
+    //================================================================================
+    const ShortcutsGuide = {
+        ID: 'powerllm-shortcuts-overlay',
+        rows() {
+            const kb = (typeof Keybindings !== 'undefined' && Keybindings.map) ? Keybindings.map() : {};
+            return [
+                { cat: 'Navigation & Panels', key: kb.commandPalette || 'Ctrl+K', desc: 'Open / close Command Palette' },
+                { cat: 'Navigation & Panels', key: kb.outlineToggle || 'Alt+O', desc: 'Toggle Live Outline drawer' },
+                { cat: 'Navigation & Panels', key: 'Alt+P', desc: 'Click PowerLLM FAB (quick export)' },
+                { cat: 'Navigation & Panels', key: 'Right-click FAB', desc: 'Open Settings & v2.8.0 Controls panel' },
+                { cat: 'Navigation & Panels', key: kb.shortcutsGuide || 'Alt+/', desc: 'Open / close Keyboard Shortcuts Guide' },
+                { cat: 'Copy & Export', key: kb.selectionMarkdown || 'Ctrl+Shift+C', desc: 'Copy selected text as Markdown' },
+                { cat: 'Copy & Export', key: kb.copyLastModel || 'Alt+Shift+C', desc: 'Copy last assistant message' },
+                { cat: 'Copy & Export', key: kb.exportMd || 'Alt+M', desc: 'Copy conversation as Markdown' },
+                { cat: 'Copy & Export', key: kb.exportJson || 'Alt+J', desc: 'Export conversation as JSON' },
+                { cat: 'Writing & Prompts', key: '/', desc: 'Trigger Prompt Studio slash menu (in empty prompt box)' },
+                { cat: 'Writing & Prompts', key: kb.retryPicker || 'Alt+R', desc: 'Pick Retry button for Auto-Retry' },
+                { cat: 'Privacy & View', key: kb.tempChat || 'DoubleShift', desc: 'Toggle Temp Chat mode (outside input)' },
+                { cat: 'Platform-Specific', key: kb.collapseCode || 'Alt+C', desc: 'Collapse / expand code blocks (AI Studio)' }
+            ];
+        },
+        buildTableElement(compact) {
+            const wrap = document.createElement('div');
+            wrap.style.cssText = compact ? 'font-size:11px;line-height:1.45;' : 'font-size:12.5px;line-height:1.55;';
+            const groups = {};
+            this.rows().forEach(r => {
+                if (!groups[r.cat]) groups[r.cat] = [];
+                groups[r.cat].push(r);
+            });
+            Object.keys(groups).forEach(cat => {
+                const heading = document.createElement('div');
+                heading.textContent = cat;
+                heading.style.cssText = 'font-weight:700;color:#8ab4f8;margin:' + (compact ? '6px 0 3px;' : '10px 0 4px;') + 'text-transform:uppercase;font-size:' + (compact ? '10px;' : '10.5px;') + 'letter-spacing:.04em;';
+                wrap.appendChild(heading);
+                groups[cat].forEach(r => {
+                    const row = document.createElement('div');
+                    row.style.cssText = 'display:flex;justify-content:space-between;align-items:center;gap:8px;padding:' + (compact ? '2px 0;' : '4px 0;') + 'border-bottom:1px solid rgba(255,255,255,0.06);';
+                    const desc = document.createElement('span');
+                    desc.textContent = r.desc;
+                    desc.style.cssText = 'color:#e8eaed;flex:1;';
+                    const kbd = document.createElement('kbd');
+                    kbd.textContent = r.key;
+                    kbd.style.cssText = 'font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:' + (compact ? '10px;' : '11px;') + 'padding:1px 6px;border-radius:4px;background:rgba(255,255,255,0.09);border:1px solid rgba(255,255,255,0.18);color:#fff;white-space:nowrap;';
+                    row.appendChild(desc);
+                    row.appendChild(kbd);
+                    wrap.appendChild(row);
+                });
+            });
+            return wrap;
+        },
+        open() {
+            this.close();
+            const ov = document.createElement('div');
+            ov.id = this.ID;
+            ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.62);z-index:2147483647;display:flex;align-items:center;justify-content:center;font-family:system-ui,-apple-system,sans-serif;';
+            const box = document.createElement('div');
+            box.style.cssText = 'width:min(540px,92vw);max-height:82vh;overflow-y:auto;background:#1e1f22;border:1px solid #44474d;border-radius:12px;padding:16px 18px;color:#e8eaed;box-shadow:0 16px 48px rgba(0,0,0,0.55);';
+            const hdr = document.createElement('div');
+            hdr.style.cssText = 'display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;padding-bottom:8px;border-bottom:1px solid rgba(255,255,255,0.1);';
+            const title = document.createElement('div');
+            title.textContent = '⌨️ PowerLLM v' + SCRIPT_VERSION + ' — Keyboard Shortcuts';
+            title.style.cssText = 'font-weight:700;font-size:14px;color:#fff;';
+            const closeBtn = document.createElement('button');
+            closeBtn.textContent = '✕';
+            closeBtn.style.cssText = 'background:transparent;border:none;color:#9aa0a6;font-size:16px;cursor:pointer;padding:2px 6px;';
+            closeBtn.addEventListener('click', () => this.close());
+            hdr.appendChild(title);
+            hdr.appendChild(closeBtn);
+            box.appendChild(hdr);
+            box.appendChild(this.buildTableElement(false));
+            const note = document.createElement('div');
+            note.textContent = 'Press Esc to close · Alt+C is reserved for AI Studio code collapse.';
+            note.style.cssText = 'margin-top:10px;font-size:11px;color:#9aa0a6;';
+            box.appendChild(note);
+            ov.appendChild(box);
+            ov.addEventListener('click', (e) => { if (e.target === ov) this.close(); });
+            const onEsc = (e) => {
+                if (e.key === 'Escape') {
+                    this.close();
+                    document.removeEventListener('keydown', onEsc, true);
+                }
+            };
+            document.addEventListener('keydown', onEsc, true);
+            document.body.appendChild(ov);
+        },
+        close() {
+            const existing = document.getElementById(this.ID);
+            if (existing) existing.remove();
+        },
+        toggle() {
+            if (document.getElementById(this.ID)) this.close();
+            else this.open();
+        }
+    };
+
     // Boot QOL after DOM is ready (safe on all platforms; guards inside each feature)
     if (typeof document !== 'undefined' && document.body) {
         QOL.init();
+        bootQOL();
     } else if (typeof document !== 'undefined') {
-        document.addEventListener('DOMContentLoaded', () => QOL.init());
+        document.addEventListener('DOMContentLoaded', () => { QOL.init(); bootQOL(); });
     }
     //================================================================================
     // TEST HOOK (Node-based logic tests) — never active in a real userscript env
@@ -10667,7 +13142,14 @@ textarea, [contenteditable="true"], [contenteditable="plaintext-only"] { max-hei
             createFloatingButton,
             // v2.7.2
             FAB_ICON_MASCOT, currentFabIcon, looksLikeMathNode, mathTextOf,
-            fabSiteKey, getFabPos, saveFabPos, toggleFabPosLink, htmlToMarkdown, CopyCode
+            fabSiteKey, getFabPos, saveFabPos, toggleFabPosLink, htmlToMarkdown, CopyCode,
+            // v2.8.0
+            SCRIPT_VERSION, PerSiteConfig, Keybindings, setNativeValue,
+            playNotificationTone, DraftGuardV28, DeflateZip, DocxExporter, ChunkAndHandoff,
+            IndexedDBVault, FSAutoBackup, OfficialImporter, BulkBackup, StreamResilience,
+            ArtifactBundle, PIIRedactor, LiveOutline, CommandPalette, PromptStudio,
+            CitationFormatter, AutoRetry, InteractiveCopy, RTLTypography, LiveTelemetry,
+            InlinePreview, TempChat, ThemesAndFixes, GlobalCtxBar, ShortcutsGuide, markdownToHtml, bootQOL
         };
         return; // skip DOM init in test mode
     }

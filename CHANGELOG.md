@@ -2,6 +2,53 @@
 
 All notable changes to PowerLLM are documented here.
 
+## v2.8.0 — 2026-12-26 (site-specific parity pack: 16 new modules, command palette, per-site settings)
+
+- **Command palette (`Ctrl+K`) and rebindable hotkeys.** Every PowerLLM
+  action — exports, tools, toggles — is now searchable from one overlay.
+  The keybinding registry behind it stores custom bindings, and a per-site
+  config layer lets a setting differ on one platform without changing the
+  rest (a global default still applies everywhere else).
+- **Prompt Studio.** Template library with `{{variables}}`, `/slash`
+  commands in the composer, and a queue for chained prompts.
+- **Word and rich-text output.** New DOCX (Word) exporter, plus a Copy
+  Rich HTML + Markdown action for pasting into Notion or Google Docs with
+  formatting intact.
+- **Chunking and handoff.** Long chats export as a chunked Markdown ZIP
+  (8k tokens per file), and the continuation handoff prompt carries the
+  tail turns of a conversation into a fresh chat.
+- **Official importer.** `conversations.json` exports from ChatGPT or
+  Claude import back into any PowerLLM format (Markdown ZIP included).
+- **Bulk and incremental account backup.** Lists every chat through the
+  platform APIs (ChatGPT, Claude, DeepSeek), backs up new ones
+  incrementally, and falls back to the IndexedDB Vault plus the legacy
+  archive where no API is available.
+- **Save straight to a folder.** Optional File System Access hook writes
+  exports to a directory you pick, on an interval (Chromium/Edge).
+- **Live outline (`Alt+O`).** A drawer listing the conversation with
+  bookmarks, jump-to-message, and copy-as-Markdown.
+- **Interactive copy.** Copy bars on rendered tables, selection to
+  Markdown via `Ctrl+Shift+C`, and Ctrl+C over a rendered KaTeX formula
+  copies its `$…$` source instead of glyph soup.
+- **PII redactor.** Scans exports for API keys, JWTs and email addresses
+  before they land in a file, with a vault to reverse redactions.
+- **Stream resilience and live telemetry.** An SSE anti-recall buffer
+  keeps error-truncated replies recoverable, and an opt-in badge reports
+  time-to-first-token while a response streams.
+- **Temporary chat (`DoubleShift`).** On ChatGPT it flips the
+  `temporary-chat` URL param; elsewhere it clicks the site's own toggle.
+- **Draft Guard v28.** Per-site composer selectors with a global smart
+  fallback, restore pills that never overwrite what you are typing, a
+  14-day retention window, and attachment pills / file chips stripped
+  from the saved text.
+- **Zero-dependency Markdown to HTML renderer.** HTML and PDF exports are
+  rebuilt in-house (headings, tables, lists, images, code) instead of
+  relying on a bundled library.
+- **Smaller repairs.** Web Audio chime replaces the silent WAV, Claude
+  artifact update-patches are replayed to reconstruct the final artifact
+  state, and ChatGPT temporary-chat can be made the default
+  (`TEMP_CHAT_DEFAULT`).
+
 ## v2.7.2 — 2026-12-25 (per-site button positions, math-aware exports, expand-code repairs, Mascot Mode)
 
 - **Button position is saved per site (with a link-all option).** The same

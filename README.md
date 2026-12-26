@@ -40,7 +40,7 @@ kept in sync with this repository.
 Open any supported AI chat and click the **⬇ button** (drag it anywhere, it snaps to
 a corner):
 
-- **Pick a format**: Markdown, JSON, JSONL, ShareGPT, Alpaca, TXT, CSV, HTML, PDF, ZIP
+- **Pick a format**: Markdown, JSON, JSONL, ShareGPT, Alpaca, TXT, CSV, HTML, PDF, DOCX (Word), ZIP
 - **Pick the messages**: the whole chat, a range (`3-12`), or tick messages in the picker
 - **Images included**: screenshots and artifacts are embedded as base64 inside MD/HTML/JSON, or bundled in ZIP
 - **Export**: the file downloads as `{chat title}_{date}.{ext}` with author metadata
@@ -59,25 +59,34 @@ Tampermonkey menu, or press `Alt+M`. Export never leaves your machine.
 | **CSV** | Spreadsheets: one row per message |
 | **HTML** | Styled standalone page, opens anywhere |
 | **PDF** | Print-ready document via a print window |
-| **ZIP** | Chat + images bundled in one archive |
+| **DOCX** | Word document, or rich HTML for pasting into Notion / Google Docs |
+| **ZIP** | Chat + images bundled in one archive (optionally chunked at 8k tokens per file) |
 
 ## Power tools
 
+- **Command palette** (`Ctrl+K`): search and run any PowerLLM action — exports, backups,
+  tools, toggles — from one overlay.
 - **Branch Explorer**: edited or regenerated a message? Walk the whole version tree
   and jump between branches (Claude, ChatGPT).
 - **Watch Mode**: records the chat in real time as you talk, including branch
   switches, so nothing is lost even if the page crashes.
-- **Vault**: a local snapshot archive. Re-export any past snapshot, or export them
-  all as one ZIP.
+- **Vault & bulk backup**: a local snapshot archive plus account-wide incremental
+  backups through the ChatGPT / Claude / DeepSeek APIs, or the IndexedDB Vault
+  everywhere else. Exports can auto-save to a folder you pick (Chromium/Edge).
+- **Prompt Studio**: template library with `{{variables}}`, `/slash` commands in
+  the composer, and a queue for chained prompts.
+- **Official importer**: bring ChatGPT / Claude `conversations.json` exports back
+  into any PowerLLM format.
 - **Turbo mode**: prunes the DOM on long threads to keep scrolling fast, while a
   Shadow Store guarantees exports stay complete.
-- **Draft guard**: a half-written prompt is saved per chat and restored when you
-  come back; once you send it, it's cleared.
+- **Draft guard v28**: a half-written prompt is saved per chat and offered back as
+  a restore pill that never overwrites what you are typing; 14-day retention.
+- **PII redactor**: flags API keys, JWTs and emails before they end up in a file.
+- **Live outline** (`Alt+O`): a drawer with bookmarks and jump-to-message for the
+  current conversation.
 - **Artifact capture**: Claude Artifacts & Project docs, ChatGPT Canvas, Gamma
   decks, NotebookLM Studio outputs (slides/notes/audio overviews), plus a generic
   capture for other not-easily-exportable outputs.
-- **One-click backup**: export all conversations at once, where the platform API
-  allows it.
 
 ## QOL toolkit
 
@@ -89,21 +98,37 @@ Wide mode · Zen mode (hide sidebars) · Keep-alive heartbeat · Auto-continue
 generation · Token HUD (stats strip) · Input auto-grow · Draft guard · Scroll guard
 (no hijack while reading) · Jump-to-bottom pill + End key · De-hijack scroll-snap ·
 Refocus input after response · Prompt history (↑ in empty input) · Enter sends
-(off = Ctrl+Enter) · Sound when response completes · Warn before exporting
-mid-stream · Claude quota bar (5h/week) · DeepSeek real token usage · Mascot mode
-(Agetha replaces the ⬇ face — Tampermonkey menu) · Per-site button position
-(drag it on each site, or link them via the Tampermonkey menu)
+(off = Ctrl+Enter) · Sound when response completes (Web Audio chime) · Warn before
+exporting mid-stream · Stream anti-recall (recovers truncated replies) · Live
+telemetry (time-to-first-token badge) · Table copy bars · Selection to Markdown ·
+Copy KaTeX as $…$ source · Claude quota bar (5h/week) · Perplexity quota bar ·
+DeepSeek real token usage · ChatGPT cost estimate · Temporary chat (DoubleShift,
+optionally default) · Slash prompts · Inline image previews · Desktop
+notifications · Tab badge · RTL auto-fix · Mascot mode (Agetha replaces the ⬇
+face; Tampermonkey menu toggle) · Per-site button position (drag it on each
+site, or link them via the Tampermonkey menu)
+
+Settings can also differ per site: a per-site override layer sits on top of the
+global defaults, so Turbo can stay off on your heavy platforms without touching
+the rest.
 
 ## Hotkeys
 
+All of these are rebindable (Keybindings registry, saved locally):
+
 | Key | Action |
 | --- | --- |
+| `Ctrl+K` | Command palette |
 | `Alt+M` | Export chat as Markdown |
 | `Alt+J` | Export chat as JSON |
 | `Alt+B` | Open Branch Explorer |
-| `Alt+P` | Open the export panel |
-| `Alt+C` | Copy last reply (collapse code blocks on AI Studio) |
-| `Ctrl+Shift+E` | Quick Markdown export |
+| `Ctrl+Shift+C` | Copy the selection as Markdown |
+| `Alt+O` | Toggle the live outline |
+| `Alt+R` | Pick the Retry button for Auto-Retry |
+| `Alt+Shift+C` | Copy last reply (collapse code blocks on AI Studio) |
+| `Alt+C` | Collapse / expand long code blocks |
+| `DoubleShift` | Toggle temporary chat |
+| `Alt+/` | Shortcuts guide |
 
 ## Supported platforms (40+)
 
