@@ -71,7 +71,7 @@ Tampermonkey menu, or press `Alt+M`. Export never leaves your machine.
 - **Watch Mode**: records the chat in real time as you talk, including branch
   switches, so nothing is lost even if the page crashes.
 - **Vault & bulk backup**: a local snapshot archive plus account-wide incremental
-  backups through the ChatGPT / Claude / DeepSeek APIs, or the IndexedDB Vault
+  backups through the ChatGPT / Claude / DeepSeek / Z.ai APIs, or the IndexedDB Vault
   everywhere else. Exports can auto-save to a folder you pick (Chromium/Edge).
 - **Prompt Studio**: template library with `{{variables}}`, `/slash` commands in
   the composer, and a queue for chained prompts.
@@ -186,6 +186,7 @@ PowerLLM is a fusion of nine great exporters, unified into one script:
 | AI Chat Image-embed Exporter | zion kael | Base64 images in MD/HTML/JSON, CSV |
 | AI Chat Markdown Exporter | MUSTAFA HAKAN | Draggable button, corner snapping |
 | AI Chat Exporter | RevivalStack (Mic Mejia) | YAML front matter, TOC, filename templates |
+| Z.ai Chat Exporter | carlonox (Carlos Javier Cuervo Baracaldo) | Z.ai `messages/batch` full-content endpoint + account-wide chat listing (MIT) |
 
 ...plus the Venice AI Exporter (D4vRAM369) PDF print pipeline. Thank you all.
 

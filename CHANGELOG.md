@@ -2,6 +2,32 @@
 
 All notable changes to PowerLLM are documented here.
 
+## v2.9.0 — 2026-12-28 (Z.ai engine: long-chat batch recovery + account-wide bulk backup)
+
+- **Z.ai bulk / incremental backup.** 💾 Bulk Backup now lists every Z.ai
+  conversation through the account API (paginated `GET /api/v1/chats/`),
+  exports new or changed chats as Markdown into the backup ZIP, and skips
+  unchanged ones through the manifest — the same flow ChatGPT, Claude and
+  DeepSeek already had. (`type=default` chats only; agent-mode chats are not
+  part of that listing and still export from an open tab.)
+- **Z.ai long-chat content recovery.** When `chat.history` persists
+  content-less message stubs (long conversations), the engine now fetches
+  the full bodies through `POST /api/v1/chats/{id}/messages/batch` — 50 IDs
+  per request, retried with exponential backoff, with a completeness report
+  so missing messages are surfaced instead of silently dropped. History
+  values stay the fast path and the per-ID fallback.
+- API-sourced messages now keep their timestamp (unix seconds → ISO 8601)
+  and the batch-shape `model` field.
+- **New single-file test suite** (`tests/run.js`, dependency-free, 43 tests)
+  covering the batch fetcher (chunking, retry/backoff, dedup, missing/duplicate/
+  unexpected IDs), the chain walk + stub recovery, and the bulk-backup
+  listing and incremental flow. It loads the real `PowerLLM.user.js`
+  through its `__POWERLLM_TEST__` hook in a vm sandbox — no extraction, no
+  copies. Run with `node tests/run.js`.
+- Z.ai endpoint know-how ported from **zai-chat-exporter** by Carlos Javier
+  Cuervo Baracaldo (MIT; batched-fetch recovery upstreamed by @a23bc) —
+  https://github.com/carlonox/zai-chat-exporter — credited in the README.
+
 ## v2.8.1 — 2026-12-26 (sync nudge)
 
 - Version bump only, no code changes: Greasy Fork pulls a listing forward

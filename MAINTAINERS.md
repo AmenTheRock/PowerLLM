@@ -27,6 +27,15 @@ git tag vX.Y.Z && git push origin vX.Y.Z
 
 (The repo must already exist on GitHub — create it empty, no auto-init.)
 
+## Tests
+
+`node tests/run.js` — a dependency-free, single-file suite (43 tests) that
+loads the real `PowerLLM.user.js` through its `__POWERLLM_TEST__` hook inside
+a Node vm sandbox, so the tests always run the shipped code. It covers the
+Z.ai batch client (`ZaiBatch`), the Z.ai chain walk / stub recovery /
+`buildById` paths and the bulk-backup listing + incremental flow. Run it
+before every release, and add a group whenever you touch a tested module.
+
 ## Greasyfork listing
 
 Copy-paste listing text lives in [GREASYFORK.md](GREASYFORK.md). Key compliance notes:

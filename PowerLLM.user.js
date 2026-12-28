@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         PowerLLM — Ultimate AI Chat Exporter
 // @namespace    https://github.com/AmenTheRock
-// @version      2.8.1
+// @version      2.9.0
 // @author       AmenTheRock
 // @license      AGPL-3.0
 // @homepageURL  https://github.com/AmenTheRock/PowerLLM
@@ -202,7 +202,7 @@
 
     // v2.3: single source of truth for the version reported in exported front
     // matter (was a hardcoded "1.0.0" that drifted from the real script version).
-    const SCRIPT_VERSION = '2.8.1';
+    const SCRIPT_VERSION = '2.9.0';
 
     const DEFAULT_CONFIG = {
         // Format & content
@@ -7368,6 +7368,112 @@ ${artifactsHtml}
     //================================================================================
     // Z.AI / GLM ENGINE — /api/v1, JWT from localStorage 'token', x-region
     //================================================================================
+    // v2.9: batched full-content fetching + account-wide conversation listing,
+    // ported from zai-chat-exporter (MIT © 2026 Carlos Javier Cuervo Baracaldo,
+    // batched-fetch recovery upstreamed by @a23bc):
+    // https://github.com/carlonox/zai-chat-exporter
+    //   - POST /api/v1/chats/{id}/messages/batch → full message bodies in
+    //     chunks of 50 IDs, retried with exponential backoff, with a
+    //     completeness report (missing IDs are surfaced, never silently lost).
+    //   - GET /api/v1/chats/?page=N&type=default → paginated chat summaries
+    //     (page size 20) for the account-wide bulk backup.
+
+    // Chunked, retrying client for the messages/batch endpoint. Ported from
+    // zai-chat-exporter's getMessagesBatched() (MIT) and adapted to PowerLLM:
+    // ZaiApi auth headers, injectable fetch/sleep for tests.
+    const ZaiBatch = {
+        BATCH_SIZE: 50,
+        MAX_RETRIES: 3,
+        RETRY_DELAY_MS: 500,
+
+        async fetchFull(chatId, messageIds, opts = {}) {
+            const batchSize = opts.batchSize || this.BATCH_SIZE;
+            const maxRetries = opts.maxRetries !== undefined ? opts.maxRetries : this.MAX_RETRIES;
+            const retryDelayMs = opts.retryDelayMs !== undefined ? opts.retryDelayMs : this.RETRY_DELAY_MS;
+            const fetchImpl = opts.fetchImpl || ((url, init) => fetch(url, init));
+            const sleepImpl = opts.sleepImpl || delay;
+
+            // Normalize + de-duplicate the requested IDs, preserving order.
+            const seen = new Set();
+            const requestedIds = [];
+            if (Array.isArray(messageIds)) {
+                for (const id of messageIds) {
+                    if (id === undefined || id === null) continue;
+                    const idStr = String(id);
+                    if (seen.has(idStr)) continue;
+                    seen.add(idStr);
+                    requestedIds.push(idStr);
+                }
+            }
+            if (requestedIds.length === 0) {
+                return { messages: {}, requestedIds: [], returnedIds: [], missingIds: [], duplicateCount: 0, unexpectedIds: [], errors: [], complete: true };
+            }
+            const batches = [];
+            for (let b = 0; b < requestedIds.length; b += batchSize) batches.push(requestedIds.slice(b, b + batchSize));
+
+            const merged = {};
+            const returnedSeen = new Set();
+            const returnedIds = [];
+            let duplicateCount = 0;
+            const unexpectedIds = [];
+            const errors = [];
+
+            const postBatch = async (batchIds) => {
+                const res = await fetchImpl(`/api/v1/chats/${chatId}/messages/batch`, {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    headers: ZaiApi.headers(),
+                    body: JSON.stringify({ ids: batchIds })
+                });
+                if (!res.ok) {
+                    const err = new Error(`Batch HTTP ${res.status} for ${batchIds.length} ids`);
+                    err.httpStatus = res.status;
+                    throw err;
+                }
+                return res.json();
+            };
+            const fetchWithRetry = async (batchIds, attempt) => {
+                try {
+                    const d = await postBatch(batchIds);
+                    // Observed shape: { data: { <id>: <message> } }; accept a bare
+                    // id→message map too (be defensive about API variants).
+                    if (d && typeof d === 'object') {
+                        if (d.data && typeof d.data === 'object' && !Array.isArray(d.data)) return d.data;
+                        if (!Array.isArray(d)) return d;
+                    }
+                    return {};
+                } catch (err) {
+                    if (attempt < maxRetries) {
+                        await sleepImpl(retryDelayMs * Math.pow(2, attempt - 1));
+                        return fetchWithRetry(batchIds, attempt + 1);
+                    }
+                    errors.push(err && err.message ? err.message : String(err));
+                    return {};
+                }
+            };
+            for (const batchIds of batches) {
+                const batchData = await fetchWithRetry(batchIds, 1);
+                for (const k of Object.keys(batchData)) {
+                    if (!Object.prototype.hasOwnProperty.call(batchData, k)) continue;
+                    const msg = batchData[k];
+                    // Trust the message's own .id over the map key when present.
+                    const realId = (msg && msg.id !== undefined && msg.id !== null) ? String(msg.id) : String(k);
+                    if (returnedSeen.has(realId)) { duplicateCount++; continue; }
+                    returnedSeen.add(realId);
+                    returnedIds.push(realId);
+                    merged[realId] = msg;
+                }
+            }
+            const missingIds = requestedIds.filter(id => !returnedSeen.has(id));
+            const requestedSet = new Set(requestedIds);
+            for (const id of returnedIds) if (!requestedSet.has(id)) unexpectedIds.push(id);
+            return {
+                messages: merged, requestedIds, returnedIds, missingIds,
+                duplicateCount, unexpectedIds, errors,
+                complete: missingIds.length === 0 && errors.length === 0 && unexpectedIds.length === 0
+            };
+        }
+    };
 
     const ZaiApi = {
         token() {
@@ -7383,45 +7489,99 @@ ${artifactsHtml}
             return m ? m[1] : null;
         },
 
-        async build() {
-            const id = this.conversationId();
-            if (!id) return { error: 'No conversation selected on chat.z.ai.' };
-            const token = this.token();
-            const data = await apiFetch(`/api/v1/chats/${id}`, {
-                credentials: 'include',
-                headers: {
-                    ...(token ? { Authorization: `Bearer ${token}` } : {}),
-                    'x-region': 'overseas'
+        // Shared auth headers for every /api/v1 call (Bearer from the
+        // localStorage JWT + x-region — live-verified with the v2.3 engine).
+        headers(token) {
+            const t = (token !== undefined) ? token : this.token();
+            return { ...(t ? { Authorization: `Bearer ${t}` } : {}), 'x-region': 'overseas' };
+        },
+
+        async fetchDetails(id) {
+            return apiFetch(`/api/v1/chats/${id}`, { credentials: 'include', headers: this.headers() });
+        },
+
+        // Walk the parentId chain from history.currentId back to the root.
+        // Returns [{id, msg}] in root→leaf order (the current branch only,
+        // matching the DOM semantics; cycle-guarded).
+        buildChain(history) {
+            const map = (history && history.messages) ? history.messages : {};
+            let cur = (history && history.currentId) || null;
+            const chain = [];
+            const seen = new Set();
+            while (cur && map[cur] && !seen.has(cur)) {
+                seen.add(cur);
+                chain.unshift({ id: String(cur), msg: map[cur] });
+                cur = (map[cur] && map[cur].parentId) || null;
+            }
+            return chain;
+        },
+
+        // A history value is a stub when it carries no extractable content:
+        // no non-empty content string/array, no content_blocks with text,
+        // no attachments. Long conversations and agent chats can persist
+        // stubs server-side — full bodies only come back from the
+        // messages/batch endpoint (zai-chat-exporter finding, verified on a
+        // real account).
+        isStub(m) {
+            if (!m || typeof m !== 'object') return true;
+            if (typeof m.content === 'string' && m.content.trim()) return false;
+            if (Array.isArray(m.content) && m.content.length > 0) return false;
+            if (Array.isArray(m.content_blocks)) {
+                for (const blk of m.content_blocks) {
+                    if (blk && ((typeof blk.content === 'string' && blk.content.trim()) ||
+                        (typeof blk.thinking === 'string' && blk.thinking.trim()))) return false;
                 }
+            }
+            if (Array.isArray(m.files) && m.files.length > 0) return false;
+            return true;
+        },
+
+        // Batch-fetch full bodies for the whole chain and overlay them on the
+        // history values (batch data wins; history stays as fallback per ID).
+        async recoverChain(id, chain) {
+            const ids = chain.map(e => e.id).filter(Boolean);
+            const result = await ZaiBatch.fetchFull(id, ids);
+            const overlay = chain.map(e => {
+                const full = result.messages[e.id];
+                return { id: e.id, msg: full ? full : e.msg };
             });
+            return { chain: overlay, report: result };
+        },
+
+        // Core builder: a details payload → PowerLLM conversation record.
+        // Used by build() (open chat) and buildById() (bulk backup).
+        async buildFromData(id, data, opts = {}) {
             // v2.3 live-verified: the chat NAME lives at top level `data.title`,
             // NOT at chat.name (that field does not exist — "GLM export" bug).
             const chat = data && data.chat ? data.chat : data;
             const history = chat && chat.history;
             if (!history || !history.messages) return { error: 'Z.ai API returned no history — DOM fallback recommended.' };
 
-            const map = history.messages;
-            let cur = history.currentId || null;
-            const chain = [];
-            const seen = new Set();
-            while (cur && map[cur] && !seen.has(cur)) {
-                seen.add(cur);
-                const m = map[cur];
-                chain.unshift(m);
-                cur = m.parentId;
+            let chain = this.buildChain(history);
+            if (chain.length && chain.some(e => this.isStub(e.msg))) {
+                try {
+                    const rec = await this.recoverChain(id, chain);
+                    chain = rec.chain;
+                    const r = rec.report;
+                    if (r.complete) log(`Z.ai batch recovery: full content for ${r.returnedIds.length}/${r.requestedIds.length} message(s).`, 'info');
+                    else log(`Z.ai batch recovery incomplete: ${r.missingIds.length} missing, ${r.errors.length} batch error(s) — keeping history values where available.`, 'warn');
+                } catch (e) {
+                    log(`Z.ai batch recovery failed: ${e.message} — using history values.`, 'warn');
+                }
             }
 
             const conv = emptyConversation();
             conv.source = 'api';
             conv.title = ((data && typeof data.title === 'string' && data.title.trim()) ? data.title.trim()
-                : (chat && chat.name) || '').trim() || getPageTitleGeneric();
+                : (chat && chat.name) || '').trim() || (opts.title || '').trim() || getPageTitleGeneric();
             conv.author = await ZaiUser.getName();
             // Live-verified: `general_agent`-type chats persist only the ROOT user
             // message in chat.history — the assistant turns exist in the DOM only.
             // A short API chain is therefore NOT an error here; fall through so the
             // DOM engine (caller merges) can contribute its turns.
             let idx = 0;
-            for (const m of chain) {
+            for (const e of chain) {
+                const m = e.msg;
                 const record = {
                     index: ++idx,
                     role: m.role === 'user' ? 'user' : 'model',
@@ -7429,7 +7589,7 @@ ${artifactsHtml}
                     text: '',
                     thinking: '',
                     code: '', codeResult: '', images: [],
-                    model: m.model_name || (Array.isArray(m.models) ? m.models[0] : '') || ''
+                    model: m.model_name || (Array.isArray(m.models) ? m.models[0] : '') || m.model || ''
                 };
                 record.kind = record.role === 'user' ? 'user' : 'response';
                 if (typeof m.content === 'string') record.text = m.content;
@@ -7442,6 +7602,12 @@ ${artifactsHtml}
                     }
                     record.text = texts.join('\n');
                     record.thinking = thinks.join('\n\n');
+                }
+                // v2.9: batch-endpoint messages carry a unix-seconds timestamp —
+                // preserve it as ISO 8601 (zai-chat-exporter normalizes the same
+                // field; history values usually lack it).
+                if (typeof m.timestamp === 'number' && m.timestamp > 0) {
+                    record.timestamp = new Date(m.timestamp * 1000).toISOString();
                 }
                 if (CONFIG.INCLUDE_IMAGES && Array.isArray(m.files)) {
                     record.images = m.files
@@ -7459,6 +7625,52 @@ ${artifactsHtml}
                 // keep what we have; exportConversation() merges DOM turns for z.ai.
             }
             return { conv };
+        },
+
+        async build() {
+            const id = this.conversationId();
+            if (!id) return { error: 'No conversation selected on chat.z.ai.' };
+            return this.buildById(id);
+        },
+
+        // Fetch an arbitrary conversation by ID (bulk backup — the chat is
+        // not open in the browser, so no DOM merge exists for this path).
+        async buildById(id, opts = {}) {
+            if (!id) return { error: 'No conversation id provided.' };
+            const data = await this.fetchDetails(id);
+            return this.buildFromData(id, data, opts);
+        },
+
+        // GET /api/v1/chats/?page=N&type=default — one page of conversation
+        // summaries ({id, title, created_at, updated_at, …}). Ported from
+        // zai-chat-exporter's getChats() (MIT).
+        async listChats(page = 1, type = 'default') {
+            return apiFetch(`/api/v1/chats/?page=${page}&type=${type}`, { credentials: 'include', headers: this.headers() });
+        },
+
+        // Paginate listChats until a short or empty page (page size is 20).
+        // Ported from zai-chat-exporter's getAllChats() (MIT), plus a hard
+        // page cap and a per-page error guard so a flaky page never loses
+        // the pages already fetched.
+        async listAllChats(opts = {}) {
+            const limit = opts.limit || 1000;
+            const maxPages = opts.maxPages || 100;
+            const all = [];
+            let page = 1;
+            while (page <= maxPages) {
+                let list = null;
+                try {
+                    list = await this.listChats(page);
+                } catch (e) {
+                    log(`Z.ai chat listing stopped at page ${page}: ${e.message}`, 'warn');
+                    break;
+                }
+                if (!Array.isArray(list) || list.length === 0) break;
+                for (const c of list) { if (all.length < limit) all.push(c); }
+                if (list.length < 20 || all.length >= limit) break;
+                page++;
+            }
+            return all;
         }
     };
 
@@ -12154,6 +12366,13 @@ textarea, [contenteditable="true"], [contenteditable="plaintext-only"] { max-hei
                 const list = (d && d.data && d.data.biz_data && d.data.biz_data.chat_sessions) || [];
                 return list.map(x => ({ id: x.id, title: x.title || x.id, updated: x.updated_at || '' }));
             }
+            if (PLATFORM.id === 'zai') {
+                // v2.9: account-wide listing via GET /api/v1/chats/ (endpoint
+                // documented by zai-chat-exporter, MIT). Summaries carry a
+                // unix-seconds updated_at that feeds the incremental manifest.
+                const list = await ZaiApi.listAllChats();
+                return (Array.isArray(list) ? list : []).map(x => ({ id: x.id, title: x.title || x.id, updated: x.updated_at || '' }));
+            }
             return [];
         },
         async runIncremental() {
@@ -12193,6 +12412,11 @@ textarea, [contenteditable="true"], [contenteditable="plaintext-only"] { max-hei
                     let conv = null;
                     if (PLATFORM.id === 'chatgpt') conv = ChatGPTApi.normalize(await ChatGPTApi.getConversation(it.id));
                     else if (PLATFORM.id === 'claude') conv = ClaudeApi.normalize(await ClaudeApi.getTree(it.id));
+                    else if (PLATFORM.id === 'zai') {
+                        // v2.9: export via the API chain — background chats have no DOM.
+                        const built = await ZaiApi.buildById(it.id, { title: it.title });
+                        conv = (built && built.conv) ? built.conv : null;
+                    }
                     if (conv && conv.messages.length) {
                         const meta = prepareMessageList(conv.messages);
                         files.push({ name: `${safeFilename(it.title, 'md')}`, data: await generateMarkdown(conv, meta) });
@@ -13149,7 +13373,9 @@ textarea, [contenteditable="true"], [contenteditable="plaintext-only"] { max-hei
             IndexedDBVault, FSAutoBackup, OfficialImporter, BulkBackup, StreamResilience,
             ArtifactBundle, PIIRedactor, LiveOutline, CommandPalette, PromptStudio,
             CitationFormatter, AutoRetry, InteractiveCopy, RTLTypography, LiveTelemetry,
-            InlinePreview, TempChat, ThemesAndFixes, GlobalCtxBar, ShortcutsGuide, markdownToHtml, bootQOL
+            InlinePreview, TempChat, ThemesAndFixes, GlobalCtxBar, ShortcutsGuide, markdownToHtml, bootQOL,
+            // v2.9
+            ZaiBatch
         };
         return; // skip DOM init in test mode
     }
