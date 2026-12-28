@@ -6,7 +6,8 @@ Everything here is for the repo owner. Users never need this file.
 
 1. Bump `@version` in `PowerLLM.user.js` and add a line to [CHANGELOG.md](CHANGELOG.md).
 2. Commit and push to `main` — users get the update automatically on Tampermonkey's
-   next update check (`@updateURL`/`@downloadURL` point at the raw file on `main`).
+   next update check (`@updateURL`/`@downloadURL` point at the raw file on `main`),
+   and the Greasy Fork webhook refreshes the listing (see below).
 3. Tag it to publish a GitHub Release (the `Release` workflow in
    `.github/workflows/release.yml` attaches `PowerLLM.user.js` automatically):
 
@@ -38,13 +39,18 @@ before every release, and add a group whenever you touch a tested module.
 
 ## Greasyfork listing
 
-Copy-paste listing text lives in [GREASYFORK.md](GREASYFORK.md). Key compliance notes:
+The listing updates itself: Greasy Fork's sync setting pulls the code from the
+raw `PowerLLM.user.js` on `main`, and a webhook pings the listing when the
+repo changes. There is no manual copy-paste step anymore — pushing a release
+is the whole process.
 
-- Post under the **AGPL-3.0** license, author `AmenTheRock`.
-- **Remove the `@updateURL`/`@downloadURL` lines** from the Greasyfork copy —
-  listings must not steer installs to alternate download URLs.
+- Greasy Fork moves a listing forward **only when `@version` rises**, so every
+  release must bump `@version` in `PowerLLM.user.js` (that is why v2.8.1
+  shipped as a version-only nudge).
+- The listing is posted under the **AGPL-3.0** license, author `AmenTheRock`.
 - PowerLLM is fully self-contained (zero `@require`), so external-code rules are met.
-- Keep `@version` in sync between GitHub and Greasyfork when you release.
+- If a release ever fails to appear on Greasy Fork, check the webhook / sync
+  setting on the listing's admin page first.
 
 ## Notes
 
